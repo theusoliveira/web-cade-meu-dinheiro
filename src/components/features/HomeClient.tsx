@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { Menu } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { AppSidebar, type NavKey } from "@/components/layout/AppSidebar";
+import { MobileBottomNav, MOBILE_NAV_KEYS, type MobileNavValue } from "@/components/layout/MobileBottomNav";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { NotificationBell } from "@/components/features/NotificationBell";
 import { todayAsDateInputValue, type EntryKind, type FinanceEntry } from "@/lib/finance";
@@ -44,6 +44,10 @@ const ObjectivesClient = dynamic(
 );
 const DashboardClient = dynamic(
   () => import("@/components/features/DashboardClient").then((m) => m.DashboardClient),
+  { loading: () => <SectionFallback /> },
+);
+const MoreClient = dynamic(
+  () => import("@/components/features/MoreClient").then((m) => m.MoreClient),
   { loading: () => <SectionFallback /> },
 );
 const MobileActionSheet = dynamic(
@@ -87,14 +91,14 @@ export function HomeClient({ displayName }: { displayName: string }) {
   const [month, setMonth] = React.useState(() => todayAsDateInputValue().slice(0, 7));
   const [activeTab, setActiveTab] = React.useState<NavKey>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [moreOpen, setMoreOpen] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [kind, setKind] = React.useState<EntryKind>("income");
   const [editing, setEditing] = React.useState<FinanceEntry | null>(null);
 
   const isBusinessTab = activeTab === "lancamentos_pj";
   const isMonthlyTab = activeTab === "lancamentos" || isBusinessTab;
-  const showFAB = isMonthlyTab || activeTab === "controle";
+  const showFAB = (isMonthlyTab || activeTab === "controle") && !moreOpen;
 
   const personalMonthlyEntries = useMonthlyEntries(month, activeTab === "lancamentos", "personal");
   const businessMonthlyEntries = useMonthlyEntries(month, isBusinessTab, "business");
@@ -119,14 +123,6 @@ export function HomeClient({ displayName }: { displayName: string }) {
   }, []);
 
 
-  // Close mobile menu on outside click
-  React.useEffect(() => {
-    if (!mobileMenuOpen) return;
-    function handleKey(e: KeyboardEvent) { if (e.key === "Escape") setMobileMenuOpen(false); }
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [mobileMenuOpen]);
-
   function openDialog(nextKind: EntryKind) {
     setKind(nextKind);
     setEditing(null);
@@ -140,13 +136,23 @@ export function HomeClient({ displayName }: { displayName: string }) {
     setDialogOpen(true);
   }
 
+  function handleMobileSelect(key: MobileNavValue) {
+    if (key === "mais") {
+      setDialogOpen(false);
+      setEditing(null);
+      setMoreOpen(true);
+    } else {
+      handleTabChange(key);
+    }
+  }
+
   function handleTabChange(tab: NavKey) {
     if (tab !== activeTab) {
       setDialogOpen(false);
       setEditing(null);
     }
     setActiveTab(tab);
-    setMobileMenuOpen(false);
+    setMoreOpen(false);
   }
 
   return (
@@ -162,47 +168,14 @@ export function HomeClient({ displayName }: { displayName: string }) {
           onMobileClose={() => { }}
         />
 
-        {/* Mobile slide-over menu */}
-        {mobileMenuOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-40 bg-black/40 md:hidden"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-hidden
-            />
-            <div className="fixed inset-y-0 left-0 z-50 w-72 md:hidden" style={{ backgroundColor: "var(--sidebar-bg)" }}>
-              <AppSidebar
-                active={activeTab}
-                onChange={handleTabChange}
-                collapsed={false}
-                onToggleCollapse={() => setMobileMenuOpen(false)}
-                mobileOpen={mobileMenuOpen}
-                onMobileClose={() => setMobileMenuOpen(false)}
-                forMobile
-              />
-            </div>
-          </>
-        )}
-
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Header */}
-          <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
+          <header className="sticky top-0 z-40 hidden border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur md:block">
             <div
               className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8"
               style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)", paddingBottom: "14px" }}
             >
               <div className="flex items-center gap-3 min-w-0">
-                {/* Hamburguer — mobile only */}
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen((v) => !v)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] md:hidden"
-                  aria-label="Abrir menu"
-                  aria-expanded={mobileMenuOpen}
-                >
-                  <Menu className="h-5 w-5" aria-hidden />
-                </button>
-
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold text-[var(--foreground)] leading-tight" style={{ fontFamily: "var(--font-heading)" }}>
                     {TAB_TITLES[activeTab]}
@@ -223,10 +196,16 @@ export function HomeClient({ displayName }: { displayName: string }) {
 
           {/* Main */}
           <main
-            className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8"
-            style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 32px)" }}
+            className="w-full flex-1 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)] sm:px-6 md:pt-6 md:pb-[calc(env(safe-area-inset-bottom)+2rem)] lg:px-8"
           >
             <div className="mx-auto w-full max-w-7xl">
+              {moreOpen && (
+                <div className="md:hidden">
+                  <MoreClient displayName={displayName} active={activeTab} onNavigate={handleTabChange} />
+                </div>
+              )}
+
+              <div className={moreOpen ? "hidden md:block" : undefined}>
               {activeTab === "dashboard" && (
                 <DashboardClient
                   displayName={displayName}
@@ -283,6 +262,8 @@ export function HomeClient({ displayName }: { displayName: string }) {
               {activeTab === "rebalanceador" && <RebalanceClient />}
               {activeTab === "alertas" && <AlertsClient />}
 
+              </div>
+
               {dialogOpen && (
                 <AddEntryDialog
                   open={dialogOpen}
@@ -299,6 +280,11 @@ export function HomeClient({ displayName }: { displayName: string }) {
           </main>
         </div>
       </div>
+
+      <MobileBottomNav
+        active={moreOpen || !MOBILE_NAV_KEYS.includes(activeTab) ? "mais" : activeTab}
+        onSelect={handleMobileSelect}
+      />
 
       {/* FAB */}
       {showFAB && (

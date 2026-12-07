@@ -14,18 +14,18 @@
  * para ações primárias, estados ativos e foco.
  */
 @theme {
-  --color-brand-50: #eff4fb;
-  --color-brand-100: #dce7f7;
-  --color-brand-200: #b9cfec;
-  --color-brand-300: #86aadb;
-  --color-brand-400: #4a82cc;
-  --color-brand-500: #1f56a8;
-  --color-brand-600: #0b3b82;
-  --color-brand-700: #082f69;
-  --color-brand-800: #062452;
-  --color-brand-900: #041a3d;
+  --color-brand-50: #eff4ef;
+  --color-brand-100: #dde8dd;
+  --color-brand-200: #bcd1c1;
+  --color-brand-300: #8fb09a;
+  --color-brand-400: #5f8a73;
+  --color-brand-500: #3f6b57;
+  --color-brand-600: #2a5444;
+  --color-brand-700: #224536;
+  --color-brand-800: #1a352a;
+  --color-brand-900: #12261e;
 
-  /* Todo "emerald" do Tailwind (legado) aponta para o azul da marca (uma única fonte de verdade) */
+  /* Todo "emerald" do Tailwind aponta para o verde da marca (uma única fonte de verdade) */
   --color-emerald-50: var(--color-brand-50);
   --color-emerald-100: var(--color-brand-100);
   --color-emerald-200: var(--color-brand-200);
@@ -36,7 +36,7 @@
   --color-emerald-700: var(--color-brand-700);
   --color-emerald-800: var(--color-brand-800);
   --color-emerald-900: var(--color-brand-900);
-  --color-emerald-950: #04122b;
+  --color-emerald-950: #0b1a14;
 
   /* Vermelho do sistema: rgb(181, 101, 91). "rose" e "red" do Tailwind usam esta escala */
   --color-rose-50: #fbf3f1;
@@ -62,29 +62,29 @@
   --color-red-900: #5e3330;
   --color-red-950: #3d2220;
 
-  /* Azul claro (investimentos/info), distinto do azul da marca. "sky" e "blue" usam esta escala */
-  --color-sky-50: #eef6fb;
-  --color-sky-100: #d9eaf5;
-  --color-sky-200: #b3d5ea;
-  --color-sky-300: #80b8d9;
-  --color-sky-400: #4f98c3;
-  --color-sky-500: #3d86b3;
-  --color-sky-600: #2f6f9a;
-  --color-sky-700: #285a7d;
-  --color-sky-800: #234a66;
-  --color-sky-900: #1d3b52;
-  --color-sky-950: #11202d;
-  --color-blue-50: #eef6fb;
-  --color-blue-100: #d9eaf5;
-  --color-blue-200: #b3d5ea;
-  --color-blue-300: #80b8d9;
-  --color-blue-400: #4f98c3;
-  --color-blue-500: #3d86b3;
-  --color-blue-600: #2f6f9a;
-  --color-blue-700: #285a7d;
-  --color-blue-800: #234a66;
-  --color-blue-900: #1d3b52;
-  --color-blue-950: #11202d;
+  /* Azul do sistema: tom acinzentado que conversa com o verde-floresta. "sky" e "blue" usam esta escala */
+  --color-sky-50: #f1f5f7;
+  --color-sky-100: #e1eaee;
+  --color-sky-200: #c6d6de;
+  --color-sky-300: #a1bac7;
+  --color-sky-400: #7a9bad;
+  --color-sky-500: #5f8296;
+  --color-sky-600: #4b6a7d;
+  --color-sky-700: #3d5767;
+  --color-sky-800: #324755;
+  --color-sky-900: #283a45;
+  --color-sky-950: #18232a;
+  --color-blue-50: #f1f5f7;
+  --color-blue-100: #e1eaee;
+  --color-blue-200: #c6d6de;
+  --color-blue-300: #a1bac7;
+  --color-blue-400: #7a9bad;
+  --color-blue-500: #5f8296;
+  --color-blue-600: #4b6a7d;
+  --color-blue-700: #3d5767;
+  --color-blue-800: #324755;
+  --color-blue-900: #283a45;
+  --color-blue-950: #18232a;
 }
 
 /* ─── Design tokens ─────────────────────────────────────────────────── */
@@ -95,69 +95,69 @@
   --font-heading: var(--font-bricolage), var(--font-figtree), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: Georgia, "Times New Roman", serif;
 
-  /* Brand — azul profundo */
-  --accent: #0b3b82;
-  --accent-light: #dce7f7;
-  --accent-dark: #062452;
+  /* Brand — verde-floresta */
+  --accent: #2a5444;
+  --accent-light: #e5eadc;
+  --accent-dark: #1a352a;
   --copper: #b5703f;
 
-  /* Surfaces — branco azulado */
-  --background: #f2f5fa;
-  --surface: #ffffff;
-  --surface-raised: #f5f8fc;
-  --border: #e2e8f1;
-  --border-strong: #cfd8e6;
+  /* Surfaces — sálvia + creme */
+  --background: #f3f4ef;
+  --surface: #fffefb;
+  --surface-raised: #f6f7f1;
+  --border: #e5e7df;
+  --border-strong: #d3d7cb;
 
   /* Text */
-  --foreground: #101b2e;
-  --muted: #5d6b82;
-  --muted-light: #94a0b4;
+  --foreground: #1f2a24;
+  --muted: #66716a;
+  --muted-light: #98a29b;
 
   /* Sidebar */
-  --sidebar-bg: #ffffff;
-  --sidebar-border: #e2e8f1;
-  --sidebar-text: #33425c;
-  --sidebar-text-muted: #76839a;
-  --sidebar-active-bg: #e3ebf8;
-  --sidebar-active-text: #082f69;
-  --sidebar-active-icon: #0b3b82;
-  --sidebar-hover-bg: #f0f4fa;
-  --sidebar-logo-bg: #0b3b82;
+  --sidebar-bg: #fffefb;
+  --sidebar-border: #e5e7df;
+  --sidebar-text: #3d4a43;
+  --sidebar-text-muted: #7d887f;
+  --sidebar-active-bg: #e5eadc;
+  --sidebar-active-text: #1f3a2e;
+  --sidebar-active-icon: #2a5444;
+  --sidebar-hover-bg: #f1f3ea;
+  --sidebar-logo-bg: #2a5444;
 
   /* Status colors */
-  --income: #0b3b82;
+  --income: #2a5444;
   --expense: #b5655b;
-  --investment: #2f6f9a;
+  --investment: #4b6a7d;
 }
 
 .dark {
-  --background: #08090b;
-  --surface: #111317;
-  --surface-raised: #17191e;
-  --border: #23262d;
-  --border-strong: #30343d;
-  --foreground: #ecedf0;
-  --muted: #9a9fab;
-  --muted-light: #5f6470;
+  --background: #050505;
+  --surface: #131414;
+  --surface-raised: #1a1b1b;
+  --border: #262828;
+  --border-strong: #363939;
+  --foreground: #f1f3f1;
+  --muted: #9da29e;
+  --muted-light: #5f6461;
 
-  --accent: #6ea0f0;
-  --accent-light: #17305c;
-  --accent-dark: #a9c6f5;
+  --accent: #62c98a;
+  --accent-light: #1c3326;
+  --accent-dark: #8fe0ad;
   --copper: #d49a6a;
 
-  --sidebar-bg: #0c0d10;
-  --sidebar-border: #23262d;
-  --sidebar-text: #b9bdc7;
-  --sidebar-text-muted: #6b707c;
-  --sidebar-active-bg: #17305c;
-  --sidebar-active-text: #eaf0fa;
-  --sidebar-active-icon: #6ea0f0;
-  --sidebar-hover-bg: #17191e;
-  --sidebar-logo-bg: #0b3b82;
+  --sidebar-bg: #0a0a0a;
+  --sidebar-border: #262828;
+  --sidebar-text: #bcc1bd;
+  --sidebar-text-muted: #6b706c;
+  --sidebar-active-bg: #1c3326;
+  --sidebar-active-text: #f1f3f1;
+  --sidebar-active-icon: #62c98a;
+  --sidebar-hover-bg: #1a1b1b;
+  --sidebar-logo-bg: #2a5444;
 
-  --income: #7fa8ea;
+  --income: #62c98a;
   --expense: #d9958b;
-  --investment: #80b8d9;
+  --investment: #a1bac7;
 }
 
 /* ─── Base ─────────────────────────────────────────────────────────── */

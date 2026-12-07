@@ -107,8 +107,8 @@ export function BudgetDonutCard({ title, data, income }: BudgetDonutCardProps) {
     ? [{ name: "Gastos", value: totalExpense }, { name: "Restante", value: remaining }]
     : [{ name: "Gastos", value: totalExpense }];
 
-  const usedColor = isOverBudget ? "#b5655b" : "#0b3b82";
-  const remainingColor = "#dce7f7";
+  const usedColor = isOverBudget ? "#b5655b" : "#2a5444";
+  const remainingColor = "#dde8dd";
 
   return (
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">

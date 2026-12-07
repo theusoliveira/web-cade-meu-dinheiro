@@ -26,7 +26,7 @@ export type NavKey =
   | "rebalanceador"
   | "alertas";
 
-type NavItem = {
+export type NavItem = {
   key: NavKey;
   label: string;
   shortLabel: string;
@@ -44,7 +44,7 @@ type Props = {
   forMobile?: boolean;
 };
 
-const NAV_ITEMS: NavItem[] = [
+export const NAV_ITEMS: NavItem[] = [
   {
     key: "dashboard",
     label: "Dashboard",
