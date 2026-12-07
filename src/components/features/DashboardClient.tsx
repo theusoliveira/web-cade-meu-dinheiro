@@ -7,12 +7,10 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useBusy } from "@/components/features/BusyProvider";
-import { fetchYearlyEntries, fetchMonthlyEntries, fetchOpeningBalance } from "@/actions/entries";
-import { fetchDueAlerts, type AlertRecord } from "@/actions/alerts";
-import { fetchObjectives, type ObjectiveRecord } from "@/actions/objectives";
+import { fetchDashboardData } from "@/actions/dashboard";
+import type { AlertRecord } from "@/actions/alerts";
+import type { ObjectiveRecord } from "@/actions/objectives";
 import { completionMonth, monthLabel } from "@/lib/finance/objectives";
-import { fetchCardMonthTotals } from "@/actions/cardEntries";
-import { fetchRebalanceClasses } from "@/actions/rebalance";
 import { buildEntriesWithVirtuals, formatCurrencyBRL, isSaldoEntry, signedEntryValue, todayAsDateInputValue, type FinanceEntry } from "@/lib/finance";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -182,11 +180,6 @@ function lastMonthIdx(year: string, currentYm: string): number {
   if (year < curYear) return 11;
   if (year > curYear) return -1;
   return Number(currentYm.slice(5, 7)) - 1;
-}
-
-function prevYm(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
 type Comparison = {
@@ -619,8 +612,6 @@ type Data = {
   wealth: Wealth; compare: Comparison; card: CardTotals | null;
 };
 
-const ok = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === "fulfilled" ? r.value : null);
-
 export function DashboardClient({
   onNavigateAlerts,
   onNavigateObjectives,
@@ -641,29 +632,12 @@ export function DashboardClient({
     let alive = true;
     run(async () => {
       try {
-        // Essenciais + complementares, todos em paralelo. Os complementares usam
-        // allSettled: se algum falhar, o restante do dashboard aparece mesmo assim.
-        const [core, extra] = await Promise.all([
-          Promise.all([
-            fetchYearlyEntries(year, "personal"),
-            fetchMonthlyEntries(currentYm, "personal"),
-            fetchOpeningBalance(currentYm, "personal"),
-            fetchDueAlerts(),
-            fetchObjectives(),
-            fetchOpeningBalance(`${year}-01`, "personal"),
-          ]),
-          Promise.allSettled([
-            fetchMonthlyEntries(prevYm(currentYm), "personal"),
-            fetchMonthlyEntries(currentYm, "business"),
-            fetchOpeningBalance(currentYm, "business"),
-            fetchCardMonthTotals(currentYm),
-            fetchRebalanceClasses(),
-          ]),
-        ]);
+        // Uma única Server Action traz tudo (as consultas rodam em paralelo no servidor).
+        const d = await fetchDashboardData(year, currentYm);
         if (!alive) return;
-        const [entries, monthEntries, monthOpening, alerts, objectives, janOpening] = core;
-        const prev = ok(extra[0]), pjEntries = ok(extra[1]), pjOpening = ok(extra[2]);
-        const card = ok(extra[3]), classes = ok(extra[4]);
+        const { entries, monthEntries, monthOpening, alerts, objectives, janOpening } = d;
+        const prev = d.prevMonthEntries, pjEntries = d.pjEntries, pjOpening = d.pjOpening;
+        const card = d.card, classes = d.classes;
 
         const now = summarizeCurrentMonth(currentYm, monthEntries, monthOpening, today);
         const hasPj = pjEntries !== null && pjOpening !== null && (pjEntries.length > 0 || pjOpening !== 0);

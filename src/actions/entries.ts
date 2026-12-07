@@ -84,6 +84,26 @@ export async function fetchOpeningBalance(ym: string, scope: MonthlyEntriesScope
   }
 }
 
+export type MonthData = {
+  entries: FinanceEntry[];
+  fixedEntries: FixedEntry[];
+  openingBalance: number;
+};
+
+/**
+ * Tudo que a tela de um mês precisa em uma única chamada (lançamentos, fixos e
+ * saldo de abertura). O Next enfileira Server Actions do mesmo cliente; juntar
+ * evita pagar 3 idas e voltas. Cada função continua validando sessão e escopo.
+ */
+export async function fetchMonthData(ym: string, scope: MonthlyEntriesScope = "personal"): Promise<MonthData> {
+  const [entries, fixedEntries, openingBalance] = await Promise.all([
+    fetchMonthlyEntries(ym, scope),
+    fetchFixedEntries(scope),
+    fetchOpeningBalance(ym, scope),
+  ]);
+  return { entries, fixedEntries, openingBalance };
+}
+
 export async function fetchFixedEntries(scope: MonthlyEntriesScope = "personal"): Promise<FixedEntry[]> {
   const userId = await requireUserId();
   const table = fixedEntryTable(scope);
