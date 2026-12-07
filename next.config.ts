@@ -60,6 +60,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/apple-touch-icon.png",
+        headers: [{ key: "Cache-Control", value: "public, no-cache" }],
+      },
+      {
         // Ícones sempre revalidados (ETag): trocar a cor da marca reflete logo, sem mudar a URL.
         source: "/icons/:path*",
         headers: [{ key: "Cache-Control", value: "public, no-cache" }],
