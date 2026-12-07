@@ -60,8 +60,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Ícones sempre revalidados (ETag): trocar a cor da marca reflete logo, sem mudar a URL.
         source: "/icons/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+        headers: [{ key: "Cache-Control", value: "public, no-cache" }],
       },
     ];
   },
