@@ -164,7 +164,7 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
       <button
         type="button"
         aria-label="Fechar"
-        className="absolute inset-0 cursor-pointer bg-[#0b1730]/40 backdrop-blur-sm"
+        className="absolute inset-0 cursor-pointer bg-[#1f2a24]/40 backdrop-blur-sm"
         onClick={() => { if (!submitting) onClose(); }}
       />
 
