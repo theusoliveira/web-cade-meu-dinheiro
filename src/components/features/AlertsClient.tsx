@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Edit2, Trash2, Bell, AlertTriangle, Repeat, Plus } from "lucide-react";
+import { Edit2, Trash2, Bell, AlertTriangle, Repeat, Plus, Check, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, StatCard } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -11,7 +11,10 @@ import {
   upsertAlert,
   deleteAlert,
   toggleAlert,
+  markAlertPaid,
+  undoAlertPaid,
   type AlertRecord,
+  type AlertInput,
 } from "@/actions/alerts";
 import { formatCurrencyBRL, formatBRLFromCents, formatDateBR } from "@/lib/finance";
 import { newId } from "@/lib/finance/id";
@@ -75,9 +78,10 @@ function nextRecurringDate(dayOfMonth: number): string {
   return new Date(nextYear, nm, dayNext).toISOString().slice(0, 10);
 }
 
-function urgencyBadge(daysLeft: number, active: boolean) {
+function urgencyBadge(daysLeft: number, active: boolean, paid: boolean) {
+  if (paid) return { label: "Paga", className: "bg-[var(--accent-light)] text-[var(--accent)] border-transparent" };
   if (!active) return { label: "Inativo", className: "bg-[var(--surface-raised)] text-[var(--muted)] border-[var(--border)]" };
-  if (daysLeft < 0) return { label: "Vencida", className: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-900/50" };
+  if (daysLeft < 0) return { label: `Vencida há ${-daysLeft}d`, className: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-900/50" };
   if (daysLeft === 0) return { label: "Vence hoje", className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-900/50" };
   if (daysLeft <= 3) return { label: `${daysLeft}d`, className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-900/50" };
   return { label: `${daysLeft}d`, className: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/30 dark:text-sky-300 dark:border-sky-900/50" };
@@ -113,7 +117,7 @@ type AlertDialogProps = {
   open: boolean;
   initial: AlertRecord | null;
   onClose: () => void;
-  onSubmit: (alert: AlertRecord) => void;
+  onSubmit: (alert: AlertInput) => void;
 };
 
 function AlertDialog({ open, initial, onClose, onSubmit }: AlertDialogProps) {
@@ -297,14 +301,18 @@ function AlertRow({
   onEdit,
   onDelete,
   onToggle,
+  onPay,
+  onUndo,
 }: {
   alert: AlertRecord;
   onEdit: (a: AlertRecord) => void;
   onDelete: (a: AlertRecord) => void;
   onToggle: (a: AlertRecord, active: boolean) => void;
+  onPay: (a: AlertRecord) => void;
+  onUndo: (a: AlertRecord) => void;
 }) {
   const daysLeft = daysUntil(alert.dueDate);
-  const badge = urgencyBadge(daysLeft, alert.active);
+  const badge = urgencyBadge(daysLeft, alert.active, alert.paid);
 
   return (
     <div
@@ -349,7 +357,7 @@ function AlertRow({
         </div>
         <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[var(--muted)]">
           {alert.recurring
-            ? <span>Todo dia {alert.dayOfMonth} · próximo: {formatDateBR(alert.dueDate)}</span>
+            ? <span>Todo dia {alert.dayOfMonth} · {alert.paid || daysLeft >= 0 ? "próximo" : "venceu"}: {formatDateBR(alert.dueDate)}</span>
             : <span>Vence: {formatDateBR(alert.dueDate)}</span>
           }
           <span>Lembrar {alert.reminderDays}d antes</span>
@@ -357,6 +365,29 @@ function AlertRow({
             <span>Valor: {formatCurrencyBRL(alert.expectedValue)}</span>
           )}
         </div>
+        {alert.active && (
+          <div className="mt-2.5">
+            {alert.paid && alert.paidPeriod ? (
+              <button
+                type="button"
+                onClick={() => onUndo(alert)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
+              >
+                <Undo2 className="h-3.5 w-3.5" aria-hidden />
+                Desfazer pagamento
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onPay(alert)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:text-[#050505]"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden />
+                Marcar como paga
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Ações */}
@@ -402,7 +433,32 @@ export function AlertsClient() {
 
   React.useEffect(() => { reload(); }, [reload]);
 
-  async function handleSubmit(alertData: AlertRecord) {
+  async function handlePay(alert: AlertRecord) {
+    await run(async () => {
+      try {
+        await markAlertPaid(alert.id, alert.period);
+        setAlerts(await fetchAlerts());
+      } catch (err) {
+        console.error(err);
+        window.alert("Não foi possível marcar como paga.");
+      }
+    });
+  }
+
+  async function handleUndo(alert: AlertRecord) {
+    if (!alert.paidPeriod) return;
+    await run(async () => {
+      try {
+        await undoAlertPaid(alert.id, alert.paidPeriod!);
+        setAlerts(await fetchAlerts());
+      } catch (err) {
+        console.error(err);
+        window.alert("Não foi possível desfazer.");
+      }
+    });
+  }
+
+  async function handleSubmit(alertData: AlertInput) {
     await run(async () => {
       try {
         await upsertAlert(alertData);
@@ -440,11 +496,11 @@ export function AlertsClient() {
     });
   }
 
-  const activeAlerts = alerts.filter((a) => a.active);
-  const inactiveAlerts = alerts.filter((a) => !a.active);
-  const dueCount = activeAlerts.filter(
-    (a) => daysUntil(a.dueDate) <= a.reminderDays && daysUntil(a.dueDate) >= 0,
-  ).length;
+  // Conta única paga sai da lista principal; recorrente paga segue lá (com a próxima data).
+  const paidOnce = alerts.filter((a) => !a.recurring && a.paid);
+  const activeAlerts = alerts.filter((a) => a.active && !(!a.recurring && a.paid));
+  const inactiveAlerts = alerts.filter((a) => !a.active && !(!a.recurring && a.paid));
+  const dueCount = activeAlerts.filter((a) => daysUntil(a.dueDate) <= a.reminderDays).length;
 
   return (
     <>
@@ -466,10 +522,10 @@ export function AlertsClient() {
         />
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <StatCard label="Total" value={String(alerts.length)} color="neutral" />
+          <StatCard label="Total" value={String(alerts.length - paidOnce.length)} color="neutral" />
           <StatCard label="Ativos" value={String(activeAlerts.length)} color="income" />
           <StatCard
-            label="A vencer em breve"
+            label="Pendentes"
             value={String(dueCount)}
             color={dueCount > 0 ? "warning" : "neutral"}
             className="col-span-2 sm:col-span-1"
@@ -500,6 +556,30 @@ export function AlertsClient() {
                       onEdit={(al) => { setEditing(al); setDialogOpen(true); }}
                       onDelete={handleDelete}
                       onToggle={handleToggle}
+                      onPay={handlePay}
+                      onUndo={handleUndo}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {paidOnce.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-[var(--muted)]">Contas pagas</h2>
+                  <span className="text-xs text-[var(--muted)]">{paidOnce.length}</span>
+                </div>
+                <div className="grid gap-2">
+                  {paidOnce.map((a) => (
+                    <AlertRow
+                      key={a.id}
+                      alert={a}
+                      onEdit={(al) => { setEditing(al); setDialogOpen(true); }}
+                      onDelete={handleDelete}
+                      onToggle={handleToggle}
+                      onPay={handlePay}
+                      onUndo={handleUndo}
                     />
                   ))}
                 </div>
@@ -520,6 +600,8 @@ export function AlertsClient() {
                       onEdit={(al) => { setEditing(al); setDialogOpen(true); }}
                       onDelete={handleDelete}
                       onToggle={handleToggle}
+                      onPay={handlePay}
+                      onUndo={handleUndo}
                     />
                   ))}
                 </div>

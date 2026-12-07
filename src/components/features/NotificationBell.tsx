@@ -86,14 +86,14 @@ export function NotificationBell({ onNavigateAlerts }: Props) {
                 return (
                   <li key={alert.id} className="px-4 py-3">
                     <div className="flex items-start gap-3">
-                      <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${days === 0 ? "bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400" : "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"}`}>
+                      <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${days <= 0 ? "bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400" : "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"}`}>
                         <AlertTriangle className="h-4 w-4" aria-hidden strokeWidth={1.5} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-[var(--foreground)]">{alert.name}</p>
                         <p className="text-xs text-[var(--muted)]">
-                          Vence em {formatDateBR(alert.dueDate)}
-                          {days === 0 ? " (hoje!)" : days === 1 ? " (amanhã)" : ` (em ${days} dias)`}
+                          {days < 0 ? "Venceu em" : "Vence em"} {formatDateBR(alert.dueDate)}
+                          {days < 0 ? ` (há ${-days} dia${days === -1 ? "" : "s"})` : days === 0 ? " (hoje!)" : days === 1 ? " (amanhã)" : ` (em ${days} dias)`}
                         </p>
                         {alert.expectedValue != null && (
                           <p className="text-xs font-medium text-[var(--foreground)]">
