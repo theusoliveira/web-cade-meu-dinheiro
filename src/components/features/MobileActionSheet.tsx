@@ -94,7 +94,7 @@ export function MobileActionSheet({ activeTab, onSelectEntry }: Props) {
       <div
         className={`fixed left-0 right-0 z-50 md:hidden transition-all duration-300 ease-out ${open ? "translate-y-0 opacity-100" : "translate-y-full opacity-0 pointer-events-none"
           }`}
-        style={{ bottom: "calc(env(safe-area-inset-bottom) + 80px)" }}
+        style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}
         role="dialog"
         aria-label="Escolha o tipo de lançamento"
         aria-modal
@@ -145,7 +145,7 @@ export function MobileActionSheet({ activeTab, onSelectEntry }: Props) {
           shadow-lg shadow-black/20
           transition-all active:scale-95
           hover:brightness-110`}
-        style={{ bottom: "calc(env(safe-area-inset-bottom) + 76px)" }}
+        style={{ bottom: "calc(env(safe-area-inset-bottom) + 92px)" }}
       >
         <Plus
           className={`h-6 w-6 transition-transform duration-200 ${open ? "rotate-45" : ""}`}
