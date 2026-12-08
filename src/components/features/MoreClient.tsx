@@ -3,7 +3,6 @@
 import * as React from "react";
 import { signOut, useSession } from "next-auth/react";
 import { ChevronRight, LogOut, Moon, Bell } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { NAV_ITEMS, type NavKey } from "@/components/layout/AppSidebar";
 import { useBusy } from "@/components/features/BusyProvider";
 import { fetchDueAlerts } from "@/actions/alerts";
@@ -24,11 +23,10 @@ const iconWrap =
 export function MoreClient({ displayName, active, onNavigate }: Props) {
   const busy = useBusy();
   const { data: session } = useSession();
-  const [isDark, setIsDark] = React.useState(false);
+  const [isDark, setIsDark] = React.useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   const [alertCount, setAlertCount] = React.useState(0);
 
   React.useEffect(() => {
-    setIsDark(document.documentElement.classList.contains("dark"));
     let alive = true;
     fetchDueAlerts()
       .then((d) => { if (alive) setAlertCount(d.length); })
@@ -55,8 +53,6 @@ export function MoreClient({ displayName, active, onNavigate }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Menu" title="Mais" />
-
       {/* Conta */}
       <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <div className="flex items-center gap-3.5 px-4 py-4">

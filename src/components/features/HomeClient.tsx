@@ -55,7 +55,7 @@ const MobileActionSheet = dynamic(
 );
 
 const TAB_TITLES: Record<NavKey, string> = {
-  dashboard: "Dashboard",
+  dashboard: "Início",
   lancamentos: "Lançamentos Pessoais",
   lancamentos_pj: "Lançamentos PJ",
   distribuicao_pj: "Distribuição de Salário PJ",
