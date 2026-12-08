@@ -47,7 +47,7 @@ type Props = {
 export const NAV_ITEMS: NavItem[] = [
   {
     key: "dashboard",
-    label: "Dashboard",
+    label: "Início",
     shortLabel: "Início",
     icon: <LayoutDashboard className="h-[18px] w-[18px]" aria-hidden />,
   },
