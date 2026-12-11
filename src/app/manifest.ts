@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Controle inteligente de finanças pessoais e PJ",
     start_url: "/",
     display: "standalone",
-    background_color: "#f3f4ef",
+    background_color: "#f6f6f7",
     theme_color: "#2a5444",
     orientation: "portrait-primary",
     icons: [
