@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   LayoutDashboard,
   Receipt,
@@ -104,14 +105,7 @@ export const NAV_ITEMS: NavItem[] = [
 function LogoMark({ collapsed }: { collapsed: boolean }) {
   return (
     <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
-      <div
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl shadow-sm"
-        style={{ backgroundColor: "var(--sidebar-logo-bg)" }}
-      >
-        <svg viewBox="0 0 24 24" fill="none" className="h-4.5 w-4.5" aria-hidden>
-          <path d="M12 6v12M8 10c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v.5c0 1.1-.9 2-2 2h-4c-1.1 0-2 .9-2 2v.5c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      </div>
+      <Image src="/icons/icon-192x192.png" alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-xl shadow-sm" priority />
       {!collapsed && (
         <div className="leading-tight">
           <p className="text-lg font-bold tracking-tight" style={{ color: "var(--sidebar-active-text)", fontFamily: "var(--font-heading)" }}>Cadê Meu</p>
