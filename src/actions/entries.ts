@@ -18,7 +18,7 @@ function fixedEntryTable(scope: unknown) {
   return vEnum(scope, SCOPES, "escopo") === "business" ? "pj_fixed_entries" : "fixed_entries";
 }
 
-const ENTRY_COLUMNS = "id, kind, date::text, category, description, value::float8, created_at, fixed_entry_id, reminder_days";
+const ENTRY_COLUMNS = "id, kind, date::text, category, description, value::float8, created_at, fixed_entry_id";
 
 function parseEntry(raw: unknown) {
   const e = vObject(raw, "lançamento");
@@ -128,6 +128,20 @@ export async function createFixedEntryTemplate(entry: FinanceEntry, scope: Month
   );
 }
 
+/** Liga/desliga o lembrete de um lançamento fixo existente (null = sem lembrete). */
+export async function updateFixedEntryReminder(
+  fixedEntryId: string,
+  reminderDays: number | null,
+  scope: MonthlyEntriesScope = "personal",
+) {
+  const userId = await requireUserId();
+  const table = fixedEntryTable(scope);
+  await getDb()(
+    `UPDATE public.${table} SET reminder_days = $1 WHERE id = $2 AND user_id = $3`,
+    [reminderDays == null ? null : vInt(reminderDays, "dias do lembrete", 0, 365), vId(fixedEntryId, "fixo"), userId],
+  );
+}
+
 export async function upsertMonthlyEntry(entry: FinanceEntry, scope: MonthlyEntriesScope = "personal") {
   const userId = await requireUserId();
   const table = entryTable(scope);
@@ -135,14 +149,13 @@ export async function upsertMonthlyEntry(entry: FinanceEntry, scope: MonthlyEntr
   // O WHERE no DO UPDATE impede sobrescrever um registro de outro usuário
   // cujo id seja conhecido (IDOR).
   await getDb()(
-    `INSERT INTO public.${table} AS t (id, user_id, kind, date, category, description, value, fixed_entry_id, reminder_days)
-     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9)
+    `INSERT INTO public.${table} AS t (id, user_id, kind, date, category, description, value, fixed_entry_id)
+     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8)
      ON CONFLICT (id) DO UPDATE SET
        kind = EXCLUDED.kind, date = EXCLUDED.date, category = EXCLUDED.category,
-       description = EXCLUDED.description, value = EXCLUDED.value, fixed_entry_id = EXCLUDED.fixed_entry_id,
-       reminder_days = EXCLUDED.reminder_days
+       description = EXCLUDED.description, value = EXCLUDED.value, fixed_entry_id = EXCLUDED.fixed_entry_id
      WHERE t.user_id = EXCLUDED.user_id`,
-    [e.id, userId, e.kind, e.date, e.category, e.description || null, e.value, e.fixedEntryId, e.reminderDays],
+    [e.id, userId, e.kind, e.date, e.category, e.description || null, e.value, e.fixedEntryId],
   );
 }
 

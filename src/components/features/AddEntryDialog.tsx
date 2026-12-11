@@ -56,8 +56,9 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
   const [remind, setRemind] = React.useState(false);
   const [reminderDays, setReminderDays] = React.useState(DEFAULT_REMINDER_DAYS);
   const [error, setError] = React.useState<string | null>(null);
-  // Lançamentos ligados a um fixo herdam o lembrete do fixo: aqui não se edita.
-  const showReminder = allowReminder && !(initial && (initial.fixedEntryId || initial.isVirtualFixed));
+  // Lembrete só existe para lançamentos fixos (recorrentes): ao criar um fixo ou
+  // ao editar um lançamento ligado a um fixo (o lembrete é do fixo, vale todo mês).
+  const showReminder = allowReminder && (initial ? Boolean(initial.fixedEntryId) : isFixedTemplate);
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
@@ -137,7 +138,7 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
         value: num,
         createdAt: Date.now(),
         fixedEntryId: initial!.fixedEntryId,
-        reminderDays: null,
+        reminderDays: reminderValue,
       }
       : initial
         ? { ...initial, date, category, description: desc, value: isFixedTemplate ? 0 : num, isFixedTemplate, reminderDays: reminderValue }
@@ -248,6 +249,7 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
             </div>
 
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:gap-4">
+              {!isFixedTemplate && (
               <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="entry-value" className={labelClass}>Valor (R$){req}</label>
                 <input
@@ -261,13 +263,13 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
                     setValueCents(cents);
                     setValueText(cents === 0 ? "" : formatCurrencyBRL(cents / 100));
                   }}
-                  disabled={isFixedTemplate}
                   placeholder="R$ 0,00"
                   className={fieldClass}
                 />
               </div>
+              )}
 
-              <div className="grid min-w-0 gap-1.5">
+              <div className={`grid min-w-0 gap-1.5 ${isFixedTemplate ? "col-span-2" : ""}`}>
                 <label htmlFor="entry-kind" className={labelClass}>Tipo</label>
                 <select
                   id="entry-kind"
@@ -318,7 +320,7 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[var(--foreground)]">{REMIND_LABEL[kind]}</p>
                     <p className="text-xs text-[var(--muted)]">
-                      Aparece no Início até você preencher o valor
+                      Aparece no Início todo mês, até você atualizar o lançamento
                     </p>
                   </div>
                   <button

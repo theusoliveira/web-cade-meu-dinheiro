@@ -9,7 +9,6 @@ type RawEntryRow = {
   value: number | string;
   created_at: string;
   fixed_entry_id?: string | null;
-  reminder_days?: number | string | null;
 };
 
 type RawFixedEntryRow = {
@@ -32,7 +31,6 @@ export function mapEntryRows(data: RawEntryRow[] | null | undefined): FinanceEnt
     value: Number(row.value ?? 0),
     createdAt: new Date(row.created_at).getTime(),
     fixedEntryId: row.fixed_entry_id ?? null,
-    reminderDays: row.reminder_days != null ? Number(row.reminder_days) : null,
   }));
 }
 

@@ -5,11 +5,10 @@ import type { EntryKind } from "@/lib/finance";
 import { requireUserId, vDate } from "@/lib/server/guard";
 
 /**
- * Lembretes vêm dos lançamentos marcados com "Lembrar".
- * - Lançamento avulso: pendente enquanto o valor for 0; com valor, conta como pago.
- * - Lançamento fixo: a ocorrência de cada mês é paga quando existe lançamento
- *   daquele mês (ligado ao fixo) com valor > 0. Fica vencida até ser paga —
- *   uma pendência por lançamento fixo, a mais antiga em aberto.
+ * Lembretes existem só para lançamentos fixos (recorrentes) marcados com "Lembrar".
+ * A ocorrência de cada mês é paga quando existe lançamento daquele mês (ligado
+ * ao fixo) com valor > 0. Fica vencida até ser paga — uma pendência por
+ * lançamento fixo, a mais antiga em aberto.
  */
 export type ReminderRecord = {
   /** Chave única na lista */
@@ -67,22 +66,13 @@ export async function fetchReminders(today: string): Promise<ReminderRecord[]> {
 
   const perScope = await Promise.all(
     SCOPES.map(async ({ scope, entries, fixed }) => {
-      const [singles, templates] = await Promise.all([
-        db(
-          `SELECT id, kind, description, date::text AS date, reminder_days
-           FROM public.${entries}
-           WHERE user_id = $1 AND reminder_days IS NOT NULL
-             AND fixed_entry_id IS NULL AND value = 0`,
-          [userId],
-        ),
-        db(
-          `SELECT id, kind, description, day_of_month, reminder_days,
-                  to_char(created_at, 'YYYY-MM') AS created_ym
-           FROM public.${fixed}
-           WHERE user_id = $1 AND reminder_days IS NOT NULL`,
-          [userId],
-        ),
-      ]);
+      const templates = await db(
+        `SELECT id, kind, description, day_of_month, reminder_days,
+                to_char(created_at, 'YYYY-MM') AS created_ym
+         FROM public.${fixed}
+         WHERE user_id = $1 AND reminder_days IS NOT NULL`,
+        [userId],
+      );
 
       const paid = new Map<string, Set<string>>();
       if (templates.length > 0) {
@@ -100,17 +90,6 @@ export async function fetchReminders(today: string): Promise<ReminderRecord[]> {
       }
 
       const list: ReminderRecord[] = [];
-      for (const r of singles) {
-        list.push({
-          id: `entry:${scope}:${r.id}`,
-          name: (r.description as string | null) || "Sem título",
-          kind: r.kind as EntryKind,
-          scope,
-          dueDate: r.date as string,
-          reminderDays: Number(r.reminder_days),
-          expectedValue: null,
-        });
-      }
       for (const t of templates) {
         list.push({
           id: `fixed:${scope}:${t.id}`,
