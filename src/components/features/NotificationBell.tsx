@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Bell, CheckCircle2, AlertTriangle } from "lucide-react";
-import { fetchDueAlerts, type AlertRecord } from "@/actions/alerts";
-import { formatCurrencyBRL, formatDateBR } from "@/lib/finance";
+import { fetchReminders, type ReminderRecord } from "@/actions/reminders";
+import { formatDateBR, todayAsDateInputValue } from "@/lib/finance";
 
 function daysUntil(dueDate: string): number {
   const today = new Date();
@@ -13,17 +13,17 @@ function daysUntil(dueDate: string): number {
 }
 
 type Props = {
-  onNavigateAlerts?: () => void;
+  onNavigateReminder?: (r: ReminderRecord) => void;
 };
 
-export function NotificationBell({ onNavigateAlerts }: Props) {
-  const [alerts, setAlerts] = React.useState<AlertRecord[]>([]);
+export function NotificationBell({ onNavigateReminder }: Props) {
+  const [alerts, setAlerts] = React.useState<ReminderRecord[]>([]);
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     let alive = true;
-    fetchDueAlerts()
+    fetchReminders(todayAsDateInputValue())
       .then((data) => { if (alive) setAlerts(data); })
       .catch(console.error);
     return () => { alive = false; };
@@ -77,48 +77,38 @@ export function NotificationBell({ onNavigateAlerts }: Props) {
             <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
               <CheckCircle2 className="h-8 w-8 text-[var(--muted)]" aria-hidden strokeWidth={1.5} />
               <p className="text-sm font-medium text-[var(--foreground)]">Tudo em dia!</p>
-              <p className="text-xs text-[var(--muted)]">Nenhuma conta a vencer nos próximos dias.</p>
+              <p className="text-xs text-[var(--muted)]">Nenhum lembrete pendente.</p>
             </div>
           ) : (
             <ul className="max-h-72 divide-y divide-[var(--border)] overflow-y-auto">
               {alerts.map((alert) => {
                 const days = daysUntil(alert.dueDate);
                 return (
-                  <li key={alert.id} className="px-4 py-3">
-                    <div className="flex items-start gap-3">
+                  <li key={alert.id}>
+                    <button
+                      type="button"
+                      onClick={() => { setOpen(false); onNavigateReminder?.(alert); }}
+                      className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-raised)]"
+                    >
                       <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${days <= 0 ? "bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400" : "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"}`}>
                         <AlertTriangle className="h-4 w-4" aria-hidden strokeWidth={1.5} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-[var(--foreground)]">{alert.name}</p>
+                        <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                          {alert.name}{alert.scope === "business" ? " · PJ" : ""}
+                        </p>
                         <p className="text-xs text-[var(--muted)]">
                           {days < 0 ? "Venceu em" : "Vence em"} {formatDateBR(alert.dueDate)}
                           {days < 0 ? ` (há ${-days} dia${days === -1 ? "" : "s"})` : days === 0 ? " (hoje!)" : days === 1 ? " (amanhã)" : ` (em ${days} dias)`}
                         </p>
-                        {alert.expectedValue != null && (
-                          <p className="text-xs font-medium text-[var(--foreground)]">
-                            Valor: {formatCurrencyBRL(alert.expectedValue)}
-                          </p>
-                        )}
                       </div>
-                    </div>
+                    </button>
                   </li>
                 );
               })}
             </ul>
           )}
 
-          {onNavigateAlerts && (
-            <div className="border-t border-[var(--border)] px-4 py-3">
-              <button
-                type="button"
-                onClick={() => { setOpen(false); onNavigateAlerts(); }}
-                className="w-full rounded-lg py-1.5 text-xs font-semibold text-[var(--accent)] transition-colors hover:text-[var(--accent-dark)]"
-              >
-                Ver todos os alertas →
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

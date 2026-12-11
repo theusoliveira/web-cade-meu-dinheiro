@@ -8,7 +8,7 @@ import {
 import { Card } from "@/components/ui/Card";
 import { useBusy } from "@/components/features/BusyProvider";
 import { fetchDashboardData } from "@/actions/dashboard";
-import type { AlertRecord } from "@/actions/alerts";
+import type { ReminderRecord } from "@/actions/reminders";
 import type { ObjectiveRecord } from "@/actions/objectives";
 import { completionMonth, monthLabel } from "@/lib/finance/objectives";
 import { buildEntriesWithVirtuals, formatCurrencyBRL, isSaldoEntry, signedEntryValue, todayAsDateInputValue, type FinanceEntry } from "@/lib/finance";
@@ -334,47 +334,54 @@ function MonthCompare({ c, card }: { c: Comparison; card: CardTotals | null }) {
   );
 }
 
-function AlertsCard({ alerts, onNavigate }: { alerts: AlertRecord[]; onNavigate?: () => void }) {
+function reminderStatus(r: ReminderRecord, days: number): string {
+  if (days < 0) return r.kind === "expense" ? "Vencida" : "Atrasada";
+  if (days === 0) return r.kind === "expense" ? "Vence hoje" : r.kind === "income" ? "Receber hoje" : "Aportar hoje";
+  return `Em ${days} dia${days !== 1 ? "s" : ""}`;
+}
+
+function RemindersCard({ reminders, onNavigate }: { reminders: ReminderRecord[]; onNavigate?: (r: ReminderRecord) => void }) {
   return (
     <Card className="flex h-full flex-col">
       <CardHeader
-        title="Contas a vencer"
-        subtitle={alerts.length ? `${alerts.length} pendente${alerts.length !== 1 ? "s" : ""}` : undefined}
-        action={onNavigate && <LinkButton onClick={onNavigate}>Ver todas</LinkButton>}
+        title="Lembretes"
+        subtitle={reminders.length ? `${reminders.length} pendente${reminders.length !== 1 ? "s" : ""}` : undefined}
       />
-      {alerts.length === 0 ? (
+      {reminders.length === 0 ? (
         <EmptyState icon={CheckCircle2} text="Tudo em dia" />
       ) : (
         <ul className="grid gap-1">
-          {alerts.slice(0, 4).map((a) => {
+          {reminders.slice(0, 4).map((a) => {
             const days = daysUntil(a.dueDate);
             const urgent = days <= 0;
             return (
-              <li key={a.id} className="flex items-center gap-3 py-1.5">
-                <div
-                  className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg leading-none ${
-                    urgent ? "bg-rose-500/10" : "bg-[var(--surface-raised)]"
-                  }`}
-                  style={{ color: urgent ? "var(--expense)" : "var(--foreground)" }}
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.(a)}
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-lg py-1.5 text-left transition-colors hover:bg-[var(--surface-raised)]"
                 >
-                  <span className="text-sm font-bold">{a.dueDate.slice(8, 10)}</span>
-                  <span className="mt-0.5 text-[9px] uppercase">{MONTHS[Number(a.dueDate.slice(5, 7)) - 1]}</span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{a.name}</p>
-                  <p className="text-xs" style={{ color: urgent ? "var(--expense)" : "var(--muted)" }}>
-                    {days < 0 ? "Vencida" : days === 0 ? "Vence hoje" : `Em ${days} dia${days !== 1 ? "s" : ""}`}
-                  </p>
-                </div>
-                {a.expectedValue != null && (
-                  <span className="shrink-0 text-sm font-semibold tabular-nums text-[var(--foreground)]">
-                    {formatCurrencyBRL(a.expectedValue)}
-                  </span>
-                )}
+                  <div
+                    className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg leading-none ${
+                      urgent ? "bg-rose-500/10" : "bg-[var(--surface-raised)]"
+                    }`}
+                    style={{ color: urgent ? "var(--expense)" : "var(--foreground)" }}
+                  >
+                    <span className="text-sm font-bold">{a.dueDate.slice(8, 10)}</span>
+                    <span className="mt-0.5 text-[9px] uppercase">{MONTHS[Number(a.dueDate.slice(5, 7)) - 1]}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[var(--foreground)]">{a.name}</p>
+                    <p className="text-xs" style={{ color: urgent ? "var(--expense)" : "var(--muted)" }}>
+                      {reminderStatus(a, days)}{a.scope === "business" ? " · PJ" : ""}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted-light)]" aria-hidden />
+                </button>
               </li>
             );
           })}
-          {alerts.length > 4 && <li className="pt-1 text-center text-xs text-[var(--muted)]">+{alerts.length - 4} outras contas</li>}
+          {reminders.length > 4 && <li className="pt-1 text-center text-xs text-[var(--muted)]">+{reminders.length - 4} outros lembretes</li>}
         </ul>
       )}
     </Card>
@@ -608,16 +615,16 @@ function TopExpenses({ items, total }: { items: Summary["topExpenses"]; total: n
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
 type Data = {
-  summary: Summary; yearStart: number; now: MonthNow; alerts: AlertRecord[]; objectives: ObjectiveRecord[];
+  summary: Summary; yearStart: number; now: MonthNow; reminders: ReminderRecord[]; objectives: ObjectiveRecord[];
   wealth: Wealth; compare: Comparison; card: CardTotals | null;
 };
 
 export function DashboardClient({
-  onNavigateAlerts,
+  onNavigateReminder,
   onNavigateObjectives,
   displayName,
 }: {
-  onNavigateAlerts?: () => void;
+  onNavigateReminder?: (r: ReminderRecord) => void;
   onNavigateObjectives?: () => void;
   displayName?: string;
 }) {
@@ -633,9 +640,9 @@ export function DashboardClient({
     run(async () => {
       try {
         // Uma única Server Action traz tudo (as consultas rodam em paralelo no servidor).
-        const d = await fetchDashboardData(year, currentYm);
+        const d = await fetchDashboardData(year, currentYm, today);
         if (!alive) return;
-        const { entries, monthEntries, monthOpening, alerts, objectives, janOpening } = d;
+        const { entries, monthEntries, monthOpening, reminders, objectives, janOpening } = d;
         const prev = d.prevMonthEntries, pjEntries = d.pjEntries, pjOpening = d.pjOpening;
         const card = d.card, classes = d.classes;
 
@@ -646,7 +653,7 @@ export function DashboardClient({
           summary: summarize(entries, janOpening, lastMonthIdx(year, currentYm)),
           yearStart: yearStartBalance(year, entries, janOpening),
           now,
-          alerts,
+          reminders,
           objectives,
           wealth: {
             personal: now.available,
@@ -682,7 +689,7 @@ export function DashboardClient({
     );
   }
 
-  const { summary: s, yearStart, now, alerts, objectives, wealth, compare, card } = data;
+  const { summary: s, yearStart, now, reminders, objectives, wealth, compare, card } = data;
   const yearNet = yearStart + s.income - s.expense - s.investment;
 
   return (
@@ -691,7 +698,7 @@ export function DashboardClient({
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <MonthCompare c={compare} card={card} />
-        <AlertsCard alerts={alerts} onNavigate={onNavigateAlerts} />
+        <RemindersCard reminders={reminders} onNavigate={onNavigateReminder} />
         <div className="md:col-span-2 xl:col-span-1">
           <ObjectivesCard objectives={objectives} currentYm={currentYm} onNavigate={onNavigateObjectives} />
         </div>

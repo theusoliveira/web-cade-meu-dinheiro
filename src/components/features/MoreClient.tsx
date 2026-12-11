@@ -5,7 +5,8 @@ import { signOut, useSession } from "next-auth/react";
 import { ChevronRight, LogOut, Moon, Bell } from "lucide-react";
 import { NAV_ITEMS, type NavKey } from "@/components/layout/AppSidebar";
 import { useBusy } from "@/components/features/BusyProvider";
-import { fetchDueAlerts } from "@/actions/alerts";
+import { fetchReminders } from "@/actions/reminders";
+import { todayAsDateInputValue } from "@/lib/finance";
 
 const THEME_KEY = "cmd_theme";
 
@@ -28,7 +29,7 @@ export function MoreClient({ displayName, active, onNavigate }: Props) {
 
   React.useEffect(() => {
     let alive = true;
-    fetchDueAlerts()
+    fetchReminders(todayAsDateInputValue())
       .then((d) => { if (alive) setAlertCount(d.length); })
       .catch(console.error);
     return () => { alive = false; };
@@ -77,9 +78,6 @@ export function MoreClient({ displayName, active, onNavigate }: Props) {
                   {item.icon}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-[var(--foreground)]">{item.label}</span>
-                {item.key === "alertas" && alertCount > 0 && (
-                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">{alertCount}</span>
-                )}
                 <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted-light)]" aria-hidden />
               </button>
             </li>
@@ -92,12 +90,12 @@ export function MoreClient({ displayName, active, onNavigate }: Props) {
         <p className="eyebrow mb-2 px-1">Preferências</p>
         <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
           <li>
-            <button type="button" onClick={() => onNavigate("alertas")} className={rowClass}>
+            <button type="button" onClick={() => onNavigate("dashboard")} className={rowClass}>
               <span className={iconWrap}><Bell className="h-[18px] w-[18px]" aria-hidden /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium text-[var(--foreground)]">Notificações</span>
                 <span className="block text-sm text-[var(--muted)]">
-                  {alertCount > 0 ? `${alertCount} conta${alertCount !== 1 ? "s" : ""} a vencer` : "Tudo em dia"}
+                  {alertCount > 0 ? `${alertCount} lembrete${alertCount !== 1 ? "s" : ""} pendente${alertCount !== 1 ? "s" : ""}` : "Tudo em dia"}
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted-light)]" aria-hidden />

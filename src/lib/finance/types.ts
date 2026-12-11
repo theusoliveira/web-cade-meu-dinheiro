@@ -17,6 +17,8 @@ export type FinanceEntry = {
   value: number;
   createdAt: number;
   fixedEntryId?: string | null;
+  /** Dias de antecedência do lembrete (null/undefined = sem lembrete) */
+  reminderDays?: number | null;
   isVirtualFixed?: boolean;
   isFixedTemplate?: boolean;
   isAutoCarryover?: boolean;
@@ -28,5 +30,6 @@ export type FixedEntry = {
   category: string;
   description: string;
   dayOfMonth: number;
+  reminderDays?: number | null;
   createdAt: number;
 };

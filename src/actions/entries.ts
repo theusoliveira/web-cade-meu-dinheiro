@@ -5,7 +5,7 @@ import { mapEntryRows, mapFixedEntryRows } from "@/lib/db/mappers";
 import { calculateOpeningBalance, nextMonthStart } from "@/lib/finance";
 import type { FinanceEntry, FixedEntry } from "@/lib/finance";
 import {
-  ENTRY_KINDS, SCOPES, requireUserId, vDate, vEnum, vId, vMoney, vObject, vOptionalId, vText, vYear, vYm,
+  ENTRY_KINDS, SCOPES, requireUserId, vDate, vEnum, vId, vInt, vMoney, vObject, vOptionalId, vText, vYear, vYm,
 } from "@/lib/server/guard";
 
 export type MonthlyEntriesScope = "personal" | "business";
@@ -18,7 +18,7 @@ function fixedEntryTable(scope: unknown) {
   return vEnum(scope, SCOPES, "escopo") === "business" ? "pj_fixed_entries" : "fixed_entries";
 }
 
-const ENTRY_COLUMNS = "id, kind, date::text, category, description, value::float8, created_at, fixed_entry_id";
+const ENTRY_COLUMNS = "id, kind, date::text, category, description, value::float8, created_at, fixed_entry_id, reminder_days";
 
 function parseEntry(raw: unknown) {
   const e = vObject(raw, "lançamento");
@@ -30,6 +30,7 @@ function parseEntry(raw: unknown) {
     description: vText(e.description, "descrição", { max: 200 }),
     value: vMoney(e.value),
     fixedEntryId: vOptionalId(e.fixedEntryId, "fixo"),
+    reminderDays: e.reminderDays == null ? null : vInt(e.reminderDays, "dias do lembrete", 0, 365),
   };
 }
 
@@ -108,7 +109,7 @@ export async function fetchFixedEntries(scope: MonthlyEntriesScope = "personal")
   const userId = await requireUserId();
   const table = fixedEntryTable(scope);
   const rows = await getDb()(
-    `SELECT id, kind, category, description, day_of_month, created_at
+    `SELECT id, kind, category, description, day_of_month, reminder_days, created_at
      FROM public.${table} WHERE user_id = $1 ORDER BY created_at DESC`,
     [userId],
   );
@@ -121,9 +122,9 @@ export async function createFixedEntryTemplate(entry: FinanceEntry, scope: Month
   const e = parseEntry(entry);
   const day = Number(e.date.slice(8, 10)) || 1;
   await getDb()(
-    `INSERT INTO public.${table} (id, user_id, kind, category, description, day_of_month)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [e.id, userId, e.kind, e.category, e.description, day],
+    `INSERT INTO public.${table} (id, user_id, kind, category, description, day_of_month, reminder_days)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [e.id, userId, e.kind, e.category, e.description, day, e.reminderDays],
   );
 }
 
@@ -134,13 +135,14 @@ export async function upsertMonthlyEntry(entry: FinanceEntry, scope: MonthlyEntr
   // O WHERE no DO UPDATE impede sobrescrever um registro de outro usuário
   // cujo id seja conhecido (IDOR).
   await getDb()(
-    `INSERT INTO public.${table} AS t (id, user_id, kind, date, category, description, value, fixed_entry_id)
-     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8)
+    `INSERT INTO public.${table} AS t (id, user_id, kind, date, category, description, value, fixed_entry_id, reminder_days)
+     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9)
      ON CONFLICT (id) DO UPDATE SET
        kind = EXCLUDED.kind, date = EXCLUDED.date, category = EXCLUDED.category,
-       description = EXCLUDED.description, value = EXCLUDED.value, fixed_entry_id = EXCLUDED.fixed_entry_id
+       description = EXCLUDED.description, value = EXCLUDED.value, fixed_entry_id = EXCLUDED.fixed_entry_id,
+       reminder_days = EXCLUDED.reminder_days
      WHERE t.user_id = EXCLUDED.user_id`,
-    [e.id, userId, e.kind, e.date, e.category, e.description || null, e.value, e.fixedEntryId],
+    [e.id, userId, e.kind, e.date, e.category, e.description || null, e.value, e.fixedEntryId, e.reminderDays],
   );
 }
 

@@ -104,6 +104,7 @@ export function buildEntriesWithVirtuals(params: {
       value: 0,
       createdAt: fixedEntry.createdAt,
       fixedEntryId: fixedEntry.id,
+      reminderDays: fixedEntry.reminderDays ?? null,
       isVirtualFixed: true,
     });
   }

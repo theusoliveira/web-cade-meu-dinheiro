@@ -10,7 +10,6 @@ import {
   TrendingUp,
   Shuffle,
   CreditCard,
-  Bell,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -23,8 +22,7 @@ export type NavKey =
   | "controle"
   | "distribuicao_pj"
   | "distribuicao_clt"
-  | "rebalanceador"
-  | "alertas";
+  | "rebalanceador";
 
 export type NavItem = {
   key: NavKey;
@@ -92,12 +90,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Controle de Gastos",
     shortLabel: "Gastos",
     icon: <CreditCard className="h-[18px] w-[18px]" aria-hidden />,
-  },
-  {
-    key: "alertas",
-    label: "Alertas",
-    shortLabel: "Alertas",
-    icon: <Bell className="h-[18px] w-[18px]" aria-hidden />,
   },
 ];
 
