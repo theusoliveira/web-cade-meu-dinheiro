@@ -17,6 +17,7 @@ type RawFixedEntryRow = {
   category?: string | null;
   description?: string | null;
   day_of_month?: number | string | null;
+  reminder_days?: number | string | null;
   created_at: string;
 };
 
@@ -40,6 +41,7 @@ export function mapFixedEntryRows(data: RawFixedEntryRow[] | null | undefined): 
     category: row.category ?? "",
     description: row.description ?? "",
     dayOfMonth: Number(row.day_of_month ?? 1),
+    reminderDays: row.reminder_days != null ? Number(row.reminder_days) : null,
     createdAt: new Date(row.created_at).getTime(),
   }));
 }

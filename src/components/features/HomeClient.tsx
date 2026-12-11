@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { AppSidebar, type NavKey } from "@/components/layout/AppSidebar";
 import { MobileBottomNav, MOBILE_NAV_KEYS, type MobileNavValue } from "@/components/layout/MobileBottomNav";
 import { UserMenu } from "@/components/layout/UserMenu";
+import type { ReminderRecord } from "@/actions/reminders";
 import { NotificationBell } from "@/components/features/NotificationBell";
 import { todayAsDateInputValue, type EntryKind, type FinanceEntry } from "@/lib/finance";
 import { useCardEntries } from "@/hooks/useCardEntries";
@@ -28,10 +29,6 @@ const SalaryDistributionClient = dynamic(
 );
 const CltDistributionClient = dynamic(
   () => import("@/components/features/CltDistributionClient").then((m) => m.CltDistributionClient),
-  { loading: () => <SectionFallback /> },
-);
-const AlertsClient = dynamic(
-  () => import("@/components/features/AlertsClient").then((m) => m.AlertsClient),
   { loading: () => <SectionFallback /> },
 );
 const RebalanceClient = dynamic(
@@ -63,7 +60,6 @@ const TAB_TITLES: Record<NavKey, string> = {
   controle: "Controle de Gastos",
   objetivos: "Objetivos",
   rebalanceador: "Rebalanceador de Carteira",
-  alertas: "Alertas de Contas",
 };
 
 const TAB_DESCRIPTIONS: Record<NavKey, string> = {
@@ -75,7 +71,6 @@ const TAB_DESCRIPTIONS: Record<NavKey, string> = {
   controle: "Controle os gastos do cartão de crédito",
   objetivos: "Veja quando cada objetivo será concluído com base em aporte e taxa",
   rebalanceador: "Defina o percentual ideal por classe e veja onde comprar",
-  alertas: "Gerencie alertas de contas a vencer",
 };
 
 function SectionFallback() {
@@ -146,6 +141,11 @@ export function HomeClient({ displayName }: { displayName: string }) {
     }
   }
 
+  function goToReminder(r: ReminderRecord) {
+    setMonth(r.dueDate.slice(0, 7));
+    handleTabChange(r.scope === "business" ? "lancamentos_pj" : "lancamentos");
+  }
+
   function handleTabChange(tab: NavKey) {
     if (tab !== activeTab) {
       setDialogOpen(false);
@@ -187,7 +187,7 @@ export function HomeClient({ displayName }: { displayName: string }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <NotificationBell onNavigateAlerts={() => handleTabChange("alertas")} />
+                <NotificationBell onNavigateReminder={goToReminder} />
                 <ThemeToggle />
                 <UserMenu displayName={displayName} />
               </div>
@@ -209,7 +209,7 @@ export function HomeClient({ displayName }: { displayName: string }) {
               {activeTab === "dashboard" && (
                 <DashboardClient
                   displayName={displayName}
-                  onNavigateAlerts={() => handleTabChange("alertas")}
+                  onNavigateReminder={goToReminder}
                   onNavigateObjectives={() => handleTabChange("objetivos")}
                 />
               )}
@@ -260,7 +260,6 @@ export function HomeClient({ displayName }: { displayName: string }) {
               {activeTab === "distribuicao_clt" && <CltDistributionClient />}
               {activeTab === "objetivos" && <ObjectivesClient />}
               {activeTab === "rebalanceador" && <RebalanceClient />}
-              {activeTab === "alertas" && <AlertsClient />}
 
               </div>
 
@@ -271,6 +270,7 @@ export function HomeClient({ displayName }: { displayName: string }) {
                   allowFixed={isMonthlyTab}
                   excludeCategories={isMonthlyTab ? ["Saldo"] : undefined}
                   kinds={activeTab === "controle" ? ["expense", "income"] : undefined}
+                  allowReminder={isMonthlyTab}
                   onClose={() => { setDialogOpen(false); setEditing(null); }}
                   initial={editing}
                   onSubmit={onSubmit}

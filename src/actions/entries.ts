@@ -5,7 +5,7 @@ import { mapEntryRows, mapFixedEntryRows } from "@/lib/db/mappers";
 import { calculateOpeningBalance, nextMonthStart } from "@/lib/finance";
 import type { FinanceEntry, FixedEntry } from "@/lib/finance";
 import {
-  ENTRY_KINDS, SCOPES, requireUserId, vDate, vEnum, vId, vMoney, vObject, vOptionalId, vText, vYear, vYm,
+  ENTRY_KINDS, SCOPES, requireUserId, vDate, vEnum, vId, vInt, vMoney, vObject, vOptionalId, vText, vYear, vYm,
 } from "@/lib/server/guard";
 
 export type MonthlyEntriesScope = "personal" | "business";
@@ -30,6 +30,7 @@ function parseEntry(raw: unknown) {
     description: vText(e.description, "descrição", { max: 200 }),
     value: vMoney(e.value),
     fixedEntryId: vOptionalId(e.fixedEntryId, "fixo"),
+    reminderDays: e.reminderDays == null ? null : vInt(e.reminderDays, "dias do lembrete", 0, 365),
   };
 }
 
@@ -108,7 +109,7 @@ export async function fetchFixedEntries(scope: MonthlyEntriesScope = "personal")
   const userId = await requireUserId();
   const table = fixedEntryTable(scope);
   const rows = await getDb()(
-    `SELECT id, kind, category, description, day_of_month, created_at
+    `SELECT id, kind, category, description, day_of_month, reminder_days, created_at
      FROM public.${table} WHERE user_id = $1 ORDER BY created_at DESC`,
     [userId],
   );
@@ -121,9 +122,23 @@ export async function createFixedEntryTemplate(entry: FinanceEntry, scope: Month
   const e = parseEntry(entry);
   const day = Number(e.date.slice(8, 10)) || 1;
   await getDb()(
-    `INSERT INTO public.${table} (id, user_id, kind, category, description, day_of_month)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [e.id, userId, e.kind, e.category, e.description, day],
+    `INSERT INTO public.${table} (id, user_id, kind, category, description, day_of_month, reminder_days)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [e.id, userId, e.kind, e.category, e.description, day, e.reminderDays],
+  );
+}
+
+/** Liga/desliga o lembrete de um lançamento fixo existente (null = sem lembrete). */
+export async function updateFixedEntryReminder(
+  fixedEntryId: string,
+  reminderDays: number | null,
+  scope: MonthlyEntriesScope = "personal",
+) {
+  const userId = await requireUserId();
+  const table = fixedEntryTable(scope);
+  await getDb()(
+    `UPDATE public.${table} SET reminder_days = $1 WHERE id = $2 AND user_id = $3`,
+    [reminderDays == null ? null : vInt(reminderDays, "dias do lembrete", 0, 365), vId(fixedEntryId, "fixo"), userId],
   );
 }
 

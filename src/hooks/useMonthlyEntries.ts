@@ -9,6 +9,7 @@ import {
   deleteFixedEntry,
   deleteMonthlyEntry,
   fetchMonthData,
+  updateFixedEntryReminder,
   upsertMonthlyEntry,
   type MonthData,
   type MonthlyEntriesScope,
@@ -80,7 +81,11 @@ export function useMonthlyEntries(
       await run(async () => {
         try {
           if (entry.isFixedTemplate) await createFixedEntryTemplate(entry, scope);
-          else await upsertMonthlyEntry(entry, scope);
+          else {
+            await upsertMonthlyEntry(entry, scope);
+            // O lembrete pertence ao lançamento fixo e vale para todos os meses.
+            if (entry.fixedEntryId) await updateFixedEntryReminder(entry.fixedEntryId, entry.reminderDays ?? null, scope);
+          }
           const data = await fetchMonthData(month, scope);
           remember(cacheKey, data);
           apply(cacheKey, data);

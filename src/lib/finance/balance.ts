@@ -81,6 +81,7 @@ export function buildEntriesWithVirtuals(params: {
     ? null
     : createAutoCarryoverEntry(month, openingBalance);
 
+  const fixedById = new Map(fixedEntries.map((f) => [f.id, f]));
   const byFixedId = new Map<string, FinanceEntry>();
   for (const entry of entries) {
     const fixedEntryId = entry.fixedEntryId ?? null;
@@ -104,9 +105,15 @@ export function buildEntriesWithVirtuals(params: {
       value: 0,
       createdAt: fixedEntry.createdAt,
       fixedEntryId: fixedEntry.id,
+      reminderDays: fixedEntry.reminderDays ?? null,
       isVirtualFixed: true,
     });
   }
 
-  return [...entries, ...virtuals].sort(sortEntriesAsc);
+  const real = entries.map((entry) => {
+    const fixed = entry.fixedEntryId ? fixedById.get(entry.fixedEntryId) : undefined;
+    return fixed ? { ...entry, reminderDays: fixed.reminderDays ?? null } : entry;
+  });
+
+  return [...real, ...virtuals].sort(sortEntriesAsc);
 }

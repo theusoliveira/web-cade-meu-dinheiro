@@ -1,8 +1,8 @@
 "use server";
 
 import type { FinanceEntry } from "@/lib/finance";
-import { requireUserId, vYear, vYm } from "@/lib/server/guard";
-import { fetchDueAlerts, type AlertRecord } from "@/actions/alerts";
+import { requireUserId, vDate, vYear, vYm } from "@/lib/server/guard";
+import { fetchReminders, type ReminderRecord } from "@/actions/reminders";
 import { fetchCardMonthTotals } from "@/actions/cardEntries";
 import { fetchMonthlyEntries, fetchOpeningBalance, fetchYearlyEntries } from "@/actions/entries";
 import { fetchObjectives, type ObjectiveRecord } from "@/actions/objectives";
@@ -13,7 +13,7 @@ export type DashboardPayload = {
   entries: FinanceEntry[];
   monthEntries: FinanceEntry[];
   monthOpening: number;
-  alerts: AlertRecord[];
+  reminders: ReminderRecord[];
   objectives: ObjectiveRecord[];
   janOpening: number;
   // Complementares: null quando a consulta falhou (o dashboard aparece sem eles).
@@ -37,17 +37,18 @@ const ok = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === "fulfille
  * tempo de cada ida e volta. Aqui as consultas rodam em paralelo no servidor.
  * Cada função chamada continua exigindo sessão e validando seus argumentos.
  */
-export async function fetchDashboardData(year: string, currentYm: string): Promise<DashboardPayload> {
+export async function fetchDashboardData(year: string, currentYm: string, today: string): Promise<DashboardPayload> {
   await requireUserId();
   const y = vYear(year);
   const ym = vYm(currentYm);
+  const todayYmd = vDate(today, "hoje");
 
   const [core, extra] = await Promise.all([
     Promise.all([
       fetchYearlyEntries(y, "personal"),
       fetchMonthlyEntries(ym, "personal"),
       fetchOpeningBalance(ym, "personal"),
-      fetchDueAlerts(),
+      fetchReminders(todayYmd),
       fetchObjectives(),
       fetchOpeningBalance(`${y}-01`, "personal"),
     ]),
@@ -60,12 +61,12 @@ export async function fetchDashboardData(year: string, currentYm: string): Promi
     ]),
   ]);
 
-  const [entries, monthEntries, monthOpening, alerts, objectives, janOpening] = core;
+  const [entries, monthEntries, monthOpening, reminders, objectives, janOpening] = core;
   return {
     entries,
     monthEntries,
     monthOpening,
-    alerts,
+    reminders,
     objectives,
     janOpening,
     prevMonthEntries: ok(extra[0]),

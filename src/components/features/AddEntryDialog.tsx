@@ -23,12 +23,21 @@ type Props = {
   excludeCategories?: Category[];
   /** Tipos disponíveis no seletor (padrão: todos) */
   kinds?: EntryKind[];
+  /** Mostra a opção de lembrete (telas de lançamentos) */
+  allowReminder?: boolean;
   onSubmit: (entry: FinanceEntry) => void | Promise<void>;
 };
 
 const KINDS: EntryKind[] = ["expense", "income", "investment"];
+const DEFAULT_REMINDER_DAYS = 3;
 
-export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFixed = false, excludeCategories, kinds = KINDS, onSubmit }: Props) {
+const REMIND_LABEL: Record<EntryKind, string> = {
+  expense: "Lembrar de pagar",
+  income: "Lembrar de receber",
+  investment: "Lembrar de investir",
+};
+
+export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFixed = false, excludeCategories, kinds = KINDS, allowReminder = false, onSubmit }: Props) {
   const [kind, setKind] = React.useState<EntryKind>(initial?.kind ?? kindProp);
   const availableCategories = React.useCallback(
     (k: EntryKind) => {
@@ -44,7 +53,12 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
   const [valueCents, setValueCents] = React.useState(0);
   const [valueText, setValueText] = React.useState("");
   const [isFixedTemplate, setIsFixedTemplate] = React.useState(false);
+  const [remind, setRemind] = React.useState(false);
+  const [reminderDays, setReminderDays] = React.useState(DEFAULT_REMINDER_DAYS);
   const [error, setError] = React.useState<string | null>(null);
+  // Lembrete só existe para lançamentos fixos (recorrentes): ao criar um fixo ou
+  // ao editar um lançamento ligado a um fixo (o lembrete é do fixo, vale todo mês).
+  const showReminder = allowReminder && (initial ? Boolean(initial.fixedEntryId) : isFixedTemplate);
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
@@ -61,6 +75,8 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
       setValueCents(cents);
       setValueText(formatCurrencyBRL(cents / 100));
       setIsFixedTemplate(Boolean(initial.isFixedTemplate));
+      setRemind(initial.reminderDays != null);
+      setReminderDays(initial.reminderDays ?? DEFAULT_REMINDER_DAYS);
     } else {
       setKind(kindProp);
       setDate(todayAsDateInputValue());
@@ -69,6 +85,8 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
       setValueCents(0);
       setValueText("");
       setIsFixedTemplate(false);
+      setRemind(false);
+      setReminderDays(DEFAULT_REMINDER_DAYS);
     }
   }, [open, kindProp, initial]);
 
@@ -105,6 +123,9 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
     if (!desc) return setError("Digite um título.");
     if (!isFixedTemplate && valueCents < 0) return setError("Digite um valor válido.");
 
+    const reminderValue = showReminder && remind
+      ? Math.min(365, Math.max(0, Math.round(reminderDays) || 0))
+      : null;
     const editingVirtualFixed = Boolean(initial?.isVirtualFixed && initial?.fixedEntryId);
 
     const entry: FinanceEntry = editingVirtualFixed
@@ -117,9 +138,10 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
         value: num,
         createdAt: Date.now(),
         fixedEntryId: initial!.fixedEntryId,
+        reminderDays: reminderValue,
       }
       : initial
-        ? { ...initial, date, category, description: desc, value: isFixedTemplate ? 0 : num, isFixedTemplate }
+        ? { ...initial, date, category, description: desc, value: isFixedTemplate ? 0 : num, isFixedTemplate, reminderDays: reminderValue }
         : {
           id: newId(),
           kind,
@@ -129,6 +151,7 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
           value: isFixedTemplate ? 0 : num,
           createdAt: Date.now(),
           isFixedTemplate,
+          reminderDays: reminderValue,
         };
 
     try {
@@ -226,6 +249,7 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
             </div>
 
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:gap-4">
+              {!isFixedTemplate && (
               <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="entry-value" className={labelClass}>Valor (R$){req}</label>
                 <input
@@ -239,13 +263,13 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
                     setValueCents(cents);
                     setValueText(cents === 0 ? "" : formatCurrencyBRL(cents / 100));
                   }}
-                  disabled={isFixedTemplate}
                   placeholder="R$ 0,00"
                   className={fieldClass}
                 />
               </div>
+              )}
 
-              <div className="grid min-w-0 gap-1.5">
+              <div className={`grid min-w-0 gap-1.5 ${isFixedTemplate ? "col-span-2" : ""}`}>
                 <label htmlFor="entry-kind" className={labelClass}>Tipo</label>
                 <select
                   id="entry-kind"
@@ -289,6 +313,44 @@ export function AddEntryDialog({ open, kind: kindProp, onClose, initial, allowFi
                 </select>
               </div>
             </div>
+
+            {showReminder && (
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--foreground)]">{REMIND_LABEL[kind]}</p>
+                    <p className="text-xs text-[var(--muted)]">
+                      Aparece no Início todo mês, até você atualizar o lançamento
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={remind}
+                    aria-label={REMIND_LABEL[kind]}
+                    onClick={() => setRemind((v) => !v)}
+                    className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${remind ? "bg-[var(--accent)]" : "bg-[var(--border-strong)]"}`}
+                  >
+                    <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${remind ? "translate-x-5" : "translate-x-1"}`} />
+                  </button>
+                </div>
+                {remind && (
+                  <div className="mt-3 flex items-center gap-2 text-sm text-[var(--foreground)]">
+                    <span>Avisar</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={reminderDays}
+                      onChange={(e) => setReminderDays(Number(e.target.value))}
+                      aria-label="Dias de antecedência"
+                      className="h-9 w-16 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 text-center text-sm outline-none focus:border-[var(--accent)]"
+                    />
+                    <span>dias antes</span>
+                  </div>
+                )}
+              </div>
+            )}
           </fieldset>
 
           {error && (
