@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -177,7 +176,14 @@ export function LoginScreen() {
 
           {/* Logo */}
           <div className="mb-8 flex flex-col items-center text-center">
-            <Image src="/icons/icon-192x192.png" alt="" width={56} height={56} className="mb-4 h-14 w-14 rounded-2xl shadow-sm" priority />
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600">
+              <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" aria-hidden>
+                <path
+                  d="M12 6v12M8 10c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v.5c0 1.1-.9 2-2 2h-4c-1.1 0-2 .9-2 2v.5c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2"
+                  stroke="white" strokeWidth="1.8" strokeLinecap="round"
+                />
+              </svg>
+            </div>
             <h1 className="text-xl font-bold text-[var(--foreground)]">Cadê meu dinheiro?</h1>
           </div>
 
