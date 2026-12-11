@@ -102,26 +102,26 @@
   --copper: #b5703f;
 
   /* Surfaces — sálvia + creme */
-  --background: #f3f4ef;
-  --surface: #fffefb;
-  --surface-raised: #f6f7f1;
-  --border: #e5e7df;
-  --border-strong: #d3d7cb;
+  --background: #f6f6f7;
+  --surface: #ffffff;
+  --surface-raised: #f4f4f5;
+  --border: #e7e7e9;
+  --border-strong: #d4d4d8;
 
   /* Text */
-  --foreground: #1f2a24;
-  --muted: #66716a;
-  --muted-light: #98a29b;
+  --foreground: #18181b;
+  --muted: #6b6b70;
+  --muted-light: #9c9ca2;
 
   /* Sidebar */
-  --sidebar-bg: #fffefb;
-  --sidebar-border: #e5e7df;
-  --sidebar-text: #3d4a43;
-  --sidebar-text-muted: #7d887f;
+  --sidebar-bg: #ffffff;
+  --sidebar-border: #e7e7e9;
+  --sidebar-text: #3a3a3e;
+  --sidebar-text-muted: #85858a;
   --sidebar-active-bg: #e5eadc;
-  --sidebar-active-text: #1f3a2e;
+  --sidebar-active-text: #18181b;
   --sidebar-active-icon: #2a5444;
-  --sidebar-hover-bg: #f1f3ea;
+  --sidebar-hover-bg: #f4f4f5;
   --sidebar-logo-bg: #2a5444;
 
   /* Status colors */
@@ -136,9 +136,9 @@
   --surface-raised: #1a1b1b;
   --border: #262828;
   --border-strong: #363939;
-  --foreground: #f1f3f1;
-  --muted: #9da29e;
-  --muted-light: #5f6461;
+  --foreground: #f4f4f5;
+  --muted: #a1a1a6;
+  --muted-light: #636367;
 
   --accent: #62c98a;
   --accent-light: #1c3326;
@@ -147,7 +147,7 @@
 
   --sidebar-bg: #0a0a0a;
   --sidebar-border: #262828;
-  --sidebar-text: #bcc1bd;
+  --sidebar-text: #c0c0c4;
   --sidebar-text-muted: #6b706c;
   --sidebar-active-bg: #1c3326;
   --sidebar-active-text: #f1f3f1;
