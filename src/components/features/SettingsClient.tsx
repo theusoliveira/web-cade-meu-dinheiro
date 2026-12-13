@@ -4,7 +4,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { NAV_ITEMS } from "@/components/layout/AppSidebar";
 import { fetchCurrentProfile, updateUserSettings } from "@/actions/profile";
-import { cancelMySubscription, startCheckout } from "@/actions/billing";
+import { getCheckoutUrl } from "@/actions/billing";
 import { formatCurrencyBRL } from "@/lib/finance/format";
 import { Button } from "@/components/ui/Button";
 import { startFreeTrial } from "@/actions/subscription";
@@ -137,7 +137,6 @@ function SubscriptionSection({ plan, onTrialStarted }: { plan: PlanInfo; onTrial
 function PlansSection({ profile, onProfileChange, checkoutReturn }: Props & { checkoutReturn: boolean }) {
   const plan = profile.plan;
   const [busyCycle, setBusyCycle] = React.useState<string | null>(null);
-  const [cancelling, setCancelling] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [waiting, setWaiting] = React.useState(checkoutReturn);
   const profileRef = React.useRef(profile);
@@ -174,29 +173,13 @@ function PlansSection({ profile, onProfileChange, checkoutReturn }: Props & { ch
     setBusyCycle(cycle);
     setError(null);
     try {
-      const res = await startCheckout(cycle);
+      const res = await getCheckoutUrl(cycle);
       if (res.ok) window.location.assign(res.url);
       else { setError(res.error); setBusyCycle(null); }
     } catch (err) {
       console.error(err);
-      setError("Não foi possível iniciar a assinatura. Tente novamente.");
+      setError("Não foi possível abrir o pagamento. Tente novamente.");
       setBusyCycle(null);
-    }
-  }
-
-  async function cancel() {
-    if (!window.confirm("Cancelar a assinatura? Você mantém o acesso até o fim do período já pago e não será cobrado de novo.")) return;
-    setCancelling(true);
-    setError(null);
-    try {
-      const res = await cancelMySubscription();
-      if (res.ok) onProfileChange({ ...profile, plan: res.plan });
-      else setError(res.error);
-    } catch (err) {
-      console.error(err);
-      setError("Não foi possível cancelar. Tente novamente.");
-    } finally {
-      setCancelling(false);
     }
   }
 
@@ -215,16 +198,17 @@ function PlansSection({ profile, onProfileChange, checkoutReturn }: Props & { ch
       {isActive ? (
         <div className="mt-3">
           <p className="text-sm text-[var(--muted)]">
-            A renovação é automática. Cancelando, você mantém o acesso até o fim do período já pago.
+            A renovação é automática. Para cancelar, use a própria Kiwify (o e-mail de confirmação da compra ou o suporte dela).
+            Ao cancelar, você mantém o acesso até o fim do período já pago e este painel atualiza sozinho.
           </p>
-          <Button variant="secondary" className="mt-4" onClick={cancel} disabled={cancelling}>
-            {cancelling ? "Cancelando…" : "Cancelar assinatura"}
-          </Button>
         </div>
       ) : (
         <>
           <p className="mb-4 mt-1 text-xs text-[var(--muted)]">
             Todos os recursos liberados. Pague com cartão de crédito ou Pix. A renovação é automática e você cancela quando quiser.
+          </p>
+          <p className="mb-4 rounded-xl bg-[var(--surface-raised)] px-4 py-3 text-xs text-[var(--muted)]">
+            No pagamento, use o mesmo e-mail da sua conta{profile.email ? <> (<strong className="text-[var(--foreground)]">{profile.email}</strong>)</> : null}. É por ele que liberamos o seu acesso.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             {PLAN_OPTIONS.map((o) => (
