@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     background_color: "#f6f6f7",
-    theme_color: "#2a5444",
+    theme_color: "#25503c",
     orientation: "portrait-primary",
     icons: [
       { src: "/icons/icon-72x72.png", sizes: "72x72", type: "image/png" },
@@ -19,6 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-384x384.png", sizes: "384x384", type: "image/png" },
       { src: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
