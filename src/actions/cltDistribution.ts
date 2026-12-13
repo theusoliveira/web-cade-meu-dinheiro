@@ -12,6 +12,8 @@ export type CltDistributionItem = {
   description: string;
   value: number;
   sortOrder: number;
+  /** Recebimento que paga este item (null = sem definir) */
+  receiptId: string | null;
 };
 
 export type CltDistributionCategory = {
@@ -22,34 +24,38 @@ export type CltDistributionCategory = {
   items: CltDistributionItem[];
 };
 
-export type CltDistributionMonth = {
+export type CltReceipt = {
   id: string;
-  month: string;
-  salary: number;
+  name: string;
+  value: number;
+  sortOrder: number;
 };
 
 const getUserId = requireUserId;
 
 // ─── Fetch ───────────────────────────────────────────────────────────────────
 
-export async function fetchCltDistributionMonth(month: string): Promise<CltDistributionMonth | null> {
-  month = vYm(month);
-  const sql = getDb();
+export async function fetchCltReceipts(): Promise<CltReceipt[]> {
   const userId = await getUserId();
-  const rows = await sql(
-    `SELECT id, month, salary::float8
-     FROM public.clt_distribution_months
-     WHERE user_id = $1 AND month = $2
-     LIMIT 1`,
-    [userId, month],
+  const rows = await getDb()(
+    `SELECT id, name, value::float8, sort_order
+     FROM public.clt_receipts
+     WHERE user_id = $1
+     ORDER BY sort_order ASC, created_at ASC`,
+    [userId],
   );
-  const data = rows[0];
-  if (!data) return null;
-  return {
-    id: data.id as string,
-    month: data.month as string,
-    salary: Number(data.salary),
-  };
+  return rows.map((r) => ({
+    id: r.id as string,
+    name: r.name as string,
+    value: Number(r.value),
+    sortOrder: Number(r.sort_order),
+  }));
+}
+
+/** Recebimentos e categorias numa única chamada (Server Actions do cliente rodam em fila). */
+export async function fetchCltData(month: string): Promise<{ receipts: CltReceipt[]; categories: CltDistributionCategory[] }> {
+  const [receipts, categories] = await Promise.all([fetchCltReceipts(), fetchCltDistributionCategories(month)]);
+  return { receipts, categories };
 }
 
 export async function fetchCltDistributionCategories(month: string): Promise<CltDistributionCategory[]> {
@@ -60,7 +66,7 @@ export async function fetchCltDistributionCategories(month: string): Promise<Clt
   const rows = await sql(
     `SELECT
        c.id AS cat_id, c.month, c.name, c.sort_order AS cat_sort_order,
-       i.id AS item_id, i.category_id, i.description, i.value::float8, i.sort_order AS item_sort_order
+       i.id AS item_id, i.category_id, i.description, i.value::float8, i.sort_order AS item_sort_order, i.receipt_id
      FROM public.clt_distribution_categories c
      LEFT JOIN public.clt_distribution_items i ON i.category_id = c.id
      WHERE c.user_id = $1 AND c.month = $2
@@ -89,6 +95,7 @@ export async function fetchCltDistributionCategories(month: string): Promise<Clt
         description: row.description as string,
         value: Number(row.value),
         sortOrder: row.item_sort_order as number,
+        receiptId: (row.receipt_id as string | null) ?? null,
       });
     }
   }
@@ -96,23 +103,59 @@ export async function fetchCltDistributionCategories(month: string): Promise<Clt
   return Array.from(catMap.values());
 }
 
-// ─── Upsert month ─────────────────────────────────────────────────────────────
+// ─── Recebimentos ─────────────────────────────────────────────────────────────
 
-export async function upsertCltDistributionMonth(month: string, salary: number): Promise<CltDistributionMonth> {
-  month = vYm(month);
-  salary = vMoney(salary, "salário");
+export async function addCltReceipt(name: string, value: number): Promise<CltReceipt> {
+  name = vText(name, "nome", { max: 80, required: true });
+  value = vMoney(value, "valor");
   const sql = getDb();
   const userId = await getUserId();
-  const existing = await fetchCltDistributionMonth(month);
-  const id = existing?.id ?? newId();
-
-  await sql(
-    `INSERT INTO public.clt_distribution_months (id, user_id, month, salary)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (user_id, month) DO UPDATE SET salary = EXCLUDED.salary`,
-    [id, userId, month, salary],
+  const id = newId();
+  const maxRow = await sql(
+    `SELECT COALESCE(MAX(sort_order), -1) AS mo FROM public.clt_receipts WHERE user_id = $1`,
+    [userId],
   );
-  return { id, month, salary };
+  const sortOrder = (Number(maxRow[0]?.mo ?? -1)) + 1;
+  await sql(
+    `INSERT INTO public.clt_receipts (id, user_id, name, value, sort_order) VALUES ($1, $2, $3, $4, $5)`,
+    [id, userId, name, value, sortOrder],
+  );
+  return { id, name, value, sortOrder };
+}
+
+export async function updateCltReceipt(id: string, name: string, value: number): Promise<void> {
+  id = vId(id);
+  name = vText(name, "nome", { max: 80, required: true });
+  value = vMoney(value, "valor");
+  const userId = await getUserId();
+  await getDb()(
+    `UPDATE public.clt_receipts SET name = $1, value = $2 WHERE id = $3 AND user_id = $4`,
+    [name, value, id, userId],
+  );
+}
+
+/** Os itens ligados a ele voltam para "sem definir" (ON DELETE SET NULL). */
+export async function deleteCltReceipt(id: string): Promise<void> {
+  id = vId(id);
+  const userId = await getUserId();
+  await getDb()(`DELETE FROM public.clt_receipts WHERE id = $1 AND user_id = $2`, [id, userId]);
+}
+
+/** Define com qual recebimento o item é pago (null = sem definir). */
+export async function setCltItemReceipt(itemId: string, receiptId: string | null): Promise<void> {
+  itemId = vId(itemId);
+  const rid = receiptId == null ? null : vId(receiptId, "recebimento");
+  const userId = await getUserId();
+  await getDb()(
+    `UPDATE public.clt_distribution_items i
+     SET receipt_id = $1
+     FROM public.clt_distribution_categories c
+     WHERE i.id = $2 AND i.category_id = c.id AND c.user_id = $3
+       AND ($1::text IS NULL OR EXISTS (
+         SELECT 1 FROM public.clt_receipts r WHERE r.id = $1::text AND r.user_id = $3
+       ))`,
+    [rid, itemId, userId],
+  );
 }
 
 // ─── Category CRUD ────────────────────────────────────────────────────────────
@@ -182,7 +225,7 @@ export async function addCltItem(categoryId: string, description: string, value:
     `INSERT INTO public.clt_distribution_items (id, category_id, description, value, sort_order) VALUES ($1, $2, $3, $4, $5)`,
     [id, categoryId, description, value, sortOrder],
   );
-  return { id, categoryId, description, value, sortOrder };
+  return { id, categoryId, description, value, sortOrder, receiptId: null };
 }
 
 export async function updateCltItem(itemId: string, description: string, value: number): Promise<void> {
