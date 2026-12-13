@@ -14,6 +14,17 @@ export const PAID_NAV_KEYS = [
 
 export const TRIAL_DAYS = 7;
 
+/** Planos pagos: preço em centavos e duração do ciclo em meses. */
+export const PLAN_OPTIONS = [
+  { cycle: "monthly", label: "Mensal", priceCents: 2990, months: 1 },
+  { cycle: "quarterly", label: "Trimestral", priceCents: 8490, months: 3 },
+  { cycle: "annual", label: "Anual", priceCents: 32290, months: 12 },
+] as const;
+
+export function cycleMonths(cycle: BillingCycle): number {
+  return PLAN_OPTIONS.find((o) => o.cycle === cycle)!.months;
+}
+
 /**
  * Margem técnica (não é tolerância de cobrança): a renovação é confirmada por
  * webhook, que pode chegar algumas horas depois do vencimento. Só vale para
