@@ -98,14 +98,14 @@ function SectionFallback() {
   );
 }
 
-export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) {
+export function HomeClient({ initialProfile, checkoutReturn = false }: { initialProfile: UserProfile; checkoutReturn?: boolean }) {
   const [profile, setProfile] = React.useState(initialProfile);
   const displayName = profileLabel(profile);
   const hiddenKeys = profile.settings.hiddenNav as readonly NavKey[];
   // A oferta do teste aparece toda vez que a pessoa entra, até ela aceitar.
   const [trialOfferClosed, setTrialOfferClosed] = React.useState(false);
   const [month, setMonth] = React.useState(() => todayAsDateInputValue().slice(0, 7));
-  const [requestedTab, setActiveTab] = React.useState<NavKey>("dashboard");
+  const [requestedTab, setActiveTab] = React.useState<NavKey>(checkoutReturn ? "configuracoes" : "dashboard");
   // Se a página atual foi escondida nas Configurações, volta para o Início.
   const activeTab: NavKey = hiddenKeys.includes(requestedTab) ? "dashboard" : requestedTab;
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
@@ -294,7 +294,7 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
               {activeTab === "distribuicao_clt" && <CltDistributionClient />}
               {activeTab === "objetivos" && <ObjectivesClient />}
               {activeTab === "rebalanceador" && <RebalanceClient />}
-              {activeTab === "configuracoes" && <SettingsClient profile={profile} onProfileChange={setProfile} />}
+              {activeTab === "configuracoes" && <SettingsClient profile={profile} onProfileChange={setProfile} checkoutReturn={checkoutReturn} />}
               {activeTab === "perfil" && <ProfileClient profile={profile} onProfileChange={setProfile} />}
 
               </div>
