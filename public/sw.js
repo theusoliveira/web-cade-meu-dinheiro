@@ -3,7 +3,7 @@
    - Navegação autenticada: network-first sem salvar página em cache
    - Offline fallback para quando a rede falhar
 */
-const CACHE_VERSION = "cmd-v5";
+const CACHE_VERSION = "cmd-v6";
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
