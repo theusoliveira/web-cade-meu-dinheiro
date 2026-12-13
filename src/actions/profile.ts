@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/client";
 import { rateLimit, resetRateLimit } from "@/lib/server/rateLimit";
+import { getUserPlan } from "@/lib/server/plan";
 import { requireUserId, vText, vObject, ValidationError } from "@/lib/server/guard";
 import {
   HIDEABLE_NAV_KEYS,
@@ -33,6 +34,7 @@ export async function fetchCurrentProfile(): Promise<UserProfile | null> {
   const row = rows[0];
   if (!row) return null;
   return {
+    plan: await getUserPlan(userId),
     fullName: ((row.full_name as string | null) ?? "").toString(),
     displayName: ((row.display_name as string | null) ?? "").toString(),
     email: row.email as string,

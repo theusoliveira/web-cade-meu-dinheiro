@@ -4,6 +4,9 @@ import * as React from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { NAV_ITEMS } from "@/components/layout/AppSidebar";
 import { updateUserSettings } from "@/actions/profile";
+import { Button } from "@/components/ui/Button";
+import { startFreeTrial } from "@/actions/subscription";
+import { TRIAL_DAYS, type PlanInfo } from "@/lib/plan";
 import { HIDEABLE_NAV_KEYS, type HideableNavKey, type UserProfile } from "@/lib/settings";
 
 type Props = {
@@ -68,10 +71,72 @@ function MenusSection({ profile, onProfileChange }: Props) {
   );
 }
 
+const CYCLE_LABEL = { monthly: "mensal", quarterly: "trimestral", annual: "anual" } as const;
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR");
+}
+
+function SubscriptionSection({ plan, onTrialStarted }: { plan: PlanInfo; onTrialStarted: (plan: PlanInfo) => void }) {
+  const [starting, setStarting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function startTrial() {
+    setStarting(true);
+    setError(null);
+    try {
+      const res = await startFreeTrial();
+      if (res.ok) onTrialStarted(res.plan);
+      else setError(res.error);
+    } catch (err) {
+      console.error(err);
+      setError("Não foi possível iniciar o teste. Tente novamente.");
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  let title: string;
+  let detail: string;
+  if (plan.source === "lifetime") {
+    title = "Plano vitalício";
+    detail = "Todos os recursos liberados, sem cobrança.";
+  } else if (plan.source === "subscription") {
+    const cycle = plan.cycle ? ` ${CYCLE_LABEL[plan.cycle]}` : "";
+    title = `Plano pago${cycle}`;
+    detail = plan.cancelAtPeriodEnd
+      ? `Assinatura cancelada. Você mantém o acesso até ${fmtDate(plan.until!)}.`
+      : `Próxima renovação em ${fmtDate(plan.until!)}.`;
+  } else if (plan.source === "trial") {
+    title = "Teste grátis";
+    detail = `Todos os recursos liberados até ${fmtDate(plan.until!)}.`;
+  } else {
+    title = "Plano grátis";
+    detail = "Início, Lançamentos e Objetivos. Os demais recursos são do plano pago.";
+  }
+  return (
+    <section className={cardClass}>
+      <h2 className="text-sm font-semibold">Assinatura</h2>
+      <p className="mt-3 text-base font-semibold text-[var(--foreground)]">{title}</p>
+      <p className="mt-0.5 text-sm text-[var(--muted)]">{detail}</p>
+      {plan.trialAvailable && (
+        <div className="mt-4">
+          <Button onClick={startTrial} disabled={starting}>
+            {starting ? "Iniciando…" : `Começar meus ${TRIAL_DAYS} dias grátis`}
+          </Button>
+          <p className="mt-2 text-xs text-[var(--muted)]">Sem cartão. Os dias só contam a partir de agora.</p>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-3 text-sm text-[var(--expense)]">{error}</p>}
+    </section>
+  );
+}
+
 export function SettingsClient({ profile, onProfileChange }: Props) {
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
-      <PageHeader eyebrow="Sistema" title="Configurações" description="Personalize o que aparece no sistema." />
+      <PageHeader eyebrow="Sistema" title="Configurações" description="Sua assinatura e a personalização do sistema." />
+      <SubscriptionSection plan={profile.plan} onTrialStarted={(plan) => onProfileChange({ ...profile, plan })} />
       <MenusSection profile={profile} onProfileChange={onProfileChange} />
     </div>
   );

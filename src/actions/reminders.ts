@@ -3,6 +3,7 @@
 import { getDb } from "@/lib/db/client";
 import type { EntryKind } from "@/lib/finance";
 import { requireUserId, vDate } from "@/lib/server/guard";
+import { getUserPlan } from "@/lib/server/plan";
 import { sanitizeSettings } from "@/lib/settings";
 
 /**
@@ -68,6 +69,8 @@ export async function fetchReminders(today: string): Promise<ReminderRecord[]> {
   // Páginas escondidas pelo usuário (Configurações) não geram lembretes.
   const settingsRows = await db(`SELECT settings FROM public.users WHERE id = $1 LIMIT 1`, [userId]);
   const hidden = new Set<string>(sanitizeSettings(settingsRows[0]?.settings).hiddenNav);
+  // Lançamentos PJ são do plano pago: no grátis não geram lembretes.
+  if (!(await getUserPlan(userId)).isPro) hidden.add("lancamentos_pj");
   const pageOf = { personal: "lancamentos", business: "lancamentos_pj" } as const;
 
   const perScope = await Promise.all(

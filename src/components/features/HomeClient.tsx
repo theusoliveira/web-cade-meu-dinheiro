@@ -12,6 +12,9 @@ import { todayAsDateInputValue, type EntryKind, type FinanceEntry } from "@/lib/
 import { useCardEntries } from "@/hooks/useCardEntries";
 import { useMonthlyEntries } from "@/hooks/useMonthlyEntries";
 import { profileLabel, type UserProfile } from "@/lib/settings";
+import { PAID_NAV_KEYS, isPaidNav } from "@/lib/plan";
+import { PaidFeatureNotice } from "@/components/features/PaidFeatureNotice";
+import { TrialOfferDialog } from "@/components/features/TrialOfferDialog";
 
 const EntriesClient = dynamic(
   () => import("@/components/features/EntriesClient").then((m) => m.EntriesClient),
@@ -99,6 +102,8 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
   const [profile, setProfile] = React.useState(initialProfile);
   const displayName = profileLabel(profile);
   const hiddenKeys = profile.settings.hiddenNav as readonly NavKey[];
+  // A oferta do teste aparece toda vez que a pessoa entra, até ela aceitar.
+  const [trialOfferClosed, setTrialOfferClosed] = React.useState(false);
   const [month, setMonth] = React.useState(() => todayAsDateInputValue().slice(0, 7));
   const [requestedTab, setActiveTab] = React.useState<NavKey>("dashboard");
   // Se a página atual foi escondida nas Configurações, volta para o Início.
@@ -109,13 +114,17 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
   const [kind, setKind] = React.useState<EntryKind>("income");
   const [editing, setEditing] = React.useState<FinanceEntry | null>(null);
 
+  // Páginas do plano pago ficam bloqueadas no plano grátis (o servidor também confere).
+  const locked = !profile.plan.isPro && isPaidNav(activeTab);
+  const lockedKeys = (profile.plan.isPro ? [] : PAID_NAV_KEYS) as readonly NavKey[];
+
   const isBusinessTab = activeTab === "lancamentos_pj";
   const isMonthlyTab = activeTab === "lancamentos" || isBusinessTab;
-  const showFAB = (isMonthlyTab || activeTab === "controle") && !moreOpen;
+  const showFAB = (isMonthlyTab || activeTab === "controle") && !moreOpen && !locked;
 
   const personalMonthlyEntries = useMonthlyEntries(month, activeTab === "lancamentos", "personal");
-  const businessMonthlyEntries = useMonthlyEntries(month, isBusinessTab, "business");
-  const cardEntries = useCardEntries(activeTab === "controle");
+  const businessMonthlyEntries = useMonthlyEntries(month, isBusinessTab && !locked, "business");
+  const cardEntries = useCardEntries(activeTab === "controle" && !locked);
 
   const activeMonthlyEntries = isBusinessTab ? businessMonthlyEntries : personalMonthlyEntries;
   const visibleEntries = activeTab === "controle" ? cardEntries.entries : activeMonthlyEntries.visibleEntries;
@@ -185,6 +194,7 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
           mobileOpen={false}
           onMobileClose={() => { }}
           hiddenKeys={hiddenKeys}
+          lockedKeys={lockedKeys}
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -224,6 +234,11 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
                 </div>
               )}
 
+              {locked ? (
+                <div className={moreOpen ? "hidden md:block" : undefined}>
+                  <PaidFeatureNotice title={TAB_TITLES[activeTab]} onSeePlan={() => handleTabChange("configuracoes")} />
+                </div>
+              ) : (
               <div className={moreOpen ? "hidden md:block" : undefined}>
               {activeTab === "dashboard" && (
                 <DashboardClient
@@ -283,6 +298,7 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
               {activeTab === "perfil" && <ProfileClient profile={profile} onProfileChange={setProfile} />}
 
               </div>
+              )}
 
               {dialogOpen && (
                 <AddEntryDialog
@@ -301,6 +317,13 @@ export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) 
           </main>
         </div>
       </div>
+
+      {profile.plan.trialAvailable && !trialOfferClosed && (
+        <TrialOfferDialog
+          onClose={() => setTrialOfferClosed(true)}
+          onStarted={(plan) => { setProfile((p) => ({ ...p, plan })); setTrialOfferClosed(true); }}
+        />
+      )}
 
       <MobileBottomNav
         active={moreOpen || !MOBILE_NAV_KEYS.includes(activeTab) ? "mais" : activeTab}

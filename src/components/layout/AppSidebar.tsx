@@ -12,6 +12,7 @@ import {
   Shuffle,
   CreditCard,
   Settings,
+  Lock,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -38,6 +39,8 @@ type Props = {
   forMobile?: boolean;
   /** Páginas escondidas pelo usuário nas Configurações */
   hiddenKeys?: readonly NavKey[];
+  /** Páginas do plano pago, quando o usuário está no grátis (mostram um cadeado) */
+  lockedKeys?: readonly NavKey[];
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -119,6 +122,7 @@ export function AppSidebar({
   onToggleCollapse,
   forMobile = false,
   hiddenKeys = [],
+  lockedKeys = [],
 }: Props) {
   const width = collapsed ? "md:w-[72px]" : "md:w-65";
 
@@ -242,6 +246,9 @@ export function AppSidebar({
                     </span>
                     {!collapsed && (
                       <span className="text-[13px] font-semibold truncate">{item.label}</span>
+                    )}
+                    {!collapsed && lockedKeys.includes(item.key) && (
+                      <Lock className="ml-auto h-3.5 w-3.5 shrink-0 opacity-60" aria-label="Plano pago" />
                     )}
                   </button>
                 </li>

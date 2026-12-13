@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { signOut } from "next-auth/react";
-import { ChevronRight, LogOut, Moon, Bell } from "lucide-react";
+import { ChevronRight, LogOut, Moon, Bell, Lock } from "lucide-react";
+import { isPaidNav } from "@/lib/plan";
 import { NAV_ITEMS, type NavKey } from "@/components/layout/AppSidebar";
 import { useBusy } from "@/components/features/BusyProvider";
 import { fetchReminders } from "@/actions/reminders";
@@ -81,6 +82,7 @@ export function MoreClient({ profile, active, onNavigate }: Props) {
                   {item.icon}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-[var(--foreground)]">{item.label}</span>
+                {!profile.plan.isPro && isPaidNav(item.key) && <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--muted-light)]" aria-label="Plano pago" />}
                 <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted-light)]" aria-hidden />
               </button>
             </li>
