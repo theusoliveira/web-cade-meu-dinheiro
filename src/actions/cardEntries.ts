@@ -3,10 +3,11 @@
 import { getDb } from "@/lib/db/client";
 import { mapEntryRows } from "@/lib/db/mappers";
 import { nextMonthStart, type FinanceEntry } from "@/lib/finance";
-import { requireUserId, vDate, vEnum, vId, vIds, vMoney, vObject, vText, vYm } from "@/lib/server/guard";
+import { vDate, vEnum, vId, vIds, vMoney, vObject, vText, vYm } from "@/lib/server/guard";
+import { requirePro } from "@/lib/server/plan";
 
 export async function fetchCardEntries(): Promise<FinanceEntry[]> {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   const rows = await getDb()(
     `SELECT id, kind, date::text, category, description, value::float8, created_at
      FROM public.card_entries WHERE user_id = $1
@@ -18,7 +19,7 @@ export async function fetchCardEntries(): Promise<FinanceEntry[]> {
 
 /** Totais do cartão em um mês, agregados no banco (só números trafegam). */
 export async function fetchCardMonthTotals(ym: string): Promise<{ expense: number; income: number; count: number }> {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   const rows = await getDb()(
     `SELECT
        COALESCE(SUM(value) FILTER (WHERE kind = 'expense'), 0)::float8 AS expense,
@@ -33,7 +34,7 @@ export async function fetchCardMonthTotals(ym: string): Promise<{ expense: numbe
 }
 
 export async function upsertCardEntry(entry: FinanceEntry) {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   const e = vObject(entry, "lançamento");
   const kind = vEnum(e.kind, ["income", "expense"] as const, "tipo");
   await getDb()(
@@ -53,14 +54,14 @@ export async function upsertCardEntry(entry: FinanceEntry) {
 }
 
 export async function deleteCardEntry(id: string) {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   await getDb()(`DELETE FROM public.card_entries WHERE id = $1 AND user_id = $2`, [vId(id), userId]);
 }
 
 export async function deleteCardEntries(ids: string[]) {
   const list = vIds(ids);
   if (list.length === 0) return;
-  const userId = await requireUserId();
+  const userId = await requirePro();
   await getDb()(
     `DELETE FROM public.card_entries WHERE user_id = $1 AND id = ANY($2::text[])`,
     [userId, list],
@@ -68,6 +69,6 @@ export async function deleteCardEntries(ids: string[]) {
 }
 
 export async function deleteAllCardEntries() {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   await getDb()(`DELETE FROM public.card_entries WHERE user_id = $1`, [userId]);
 }

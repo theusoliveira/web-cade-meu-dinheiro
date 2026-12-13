@@ -3,6 +3,8 @@
  * usado tanto pelas Server Actions quanto pelos componentes.
  */
 
+import type { PlanInfo } from "@/lib/plan";
+
 /** Páginas que o usuário pode esconder (o Início nunca some). */
 export const HIDEABLE_NAV_KEYS = [
   "lancamentos",
@@ -41,6 +43,7 @@ export function sanitizeSettings(raw: unknown): UserSettings {
 }
 
 export type UserProfile = {
+  plan: PlanInfo;
   fullName: string;
   displayName: string;
   email: string;

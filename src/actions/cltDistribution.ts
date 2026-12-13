@@ -2,7 +2,8 @@
 
 import { getDb } from "@/lib/db/client";
 import { newId } from "@/lib/finance/id";
-import { requireUserId, vId, vMoney, vText, vYm } from "@/lib/server/guard";
+import { vId, vMoney, vText, vYm } from "@/lib/server/guard";
+import { requirePro } from "@/lib/server/plan";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -31,7 +32,7 @@ export type CltReceipt = {
   sortOrder: number;
 };
 
-const getUserId = requireUserId;
+const getUserId = requirePro;
 
 // ─── Fetch ───────────────────────────────────────────────────────────────────
 
