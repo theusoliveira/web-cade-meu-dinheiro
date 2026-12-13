@@ -2,6 +2,7 @@
 
 import type { FinanceEntry } from "@/lib/finance";
 import { requireUserId, vDate, vYear, vYm } from "@/lib/server/guard";
+import { getUserPlan } from "@/lib/server/plan";
 import { fetchReminders, type ReminderRecord } from "@/actions/reminders";
 import { fetchCardMonthTotals } from "@/actions/cardEntries";
 import { fetchMonthlyEntries, fetchOpeningBalance, fetchYearlyEntries } from "@/actions/entries";
@@ -38,7 +39,10 @@ const ok = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === "fulfille
  * Cada função chamada continua exigindo sessão e validando seus argumentos.
  */
 export async function fetchDashboardData(year: string, currentYm: string, today: string): Promise<DashboardPayload> {
-  await requireUserId();
+  const userId = await requireUserId();
+  const pro = (await getUserPlan(userId)).isPro;
+  // No plano grátis os blocos pagos (PJ, cartão, carteira) ficam de fora.
+  const paid = <T,>(fn: () => Promise<T>): Promise<T> => (pro ? fn() : Promise.reject(new Error("plano")));
   const y = vYear(year);
   const ym = vYm(currentYm);
   const todayYmd = vDate(today, "hoje");
@@ -54,10 +58,10 @@ export async function fetchDashboardData(year: string, currentYm: string, today:
     ]),
     Promise.allSettled([
       fetchMonthlyEntries(prevYm(ym), "personal"),
-      fetchMonthlyEntries(ym, "business"),
-      fetchOpeningBalance(ym, "business"),
-      fetchCardMonthTotals(ym),
-      fetchRebalanceClasses(),
+      paid(() => fetchMonthlyEntries(ym, "business")),
+      paid(() => fetchOpeningBalance(ym, "business")),
+      paid(() => fetchCardMonthTotals(ym)),
+      paid(() => fetchRebalanceClasses()),
     ]),
   ]);
 

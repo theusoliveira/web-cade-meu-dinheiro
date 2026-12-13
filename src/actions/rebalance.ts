@@ -1,7 +1,8 @@
 "use server";
 
 import { getDb } from "@/lib/db/client";
-import { requireUserId, vId, vInt, vMoney, vNumber, vObject, vText } from "@/lib/server/guard";
+import { vId, vInt, vMoney, vNumber, vObject, vText } from "@/lib/server/guard";
+import { requirePro } from "@/lib/server/plan";
 
 export type RebalanceClassRecord = {
   id: string;
@@ -12,7 +13,7 @@ export type RebalanceClassRecord = {
 };
 
 export async function fetchRebalanceClasses(): Promise<RebalanceClassRecord[]> {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   const rows = await getDb()(
     `SELECT id, name, target_percent, current_value, sort_order
      FROM public.rebalance_classes WHERE user_id = $1
@@ -29,7 +30,7 @@ export async function fetchRebalanceClasses(): Promise<RebalanceClassRecord[]> {
 }
 
 export async function upsertRebalanceClass(item: RebalanceClassRecord) {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   const r = vObject(item, "classe");
   await getDb()(
     `INSERT INTO public.rebalance_classes AS t (id, user_id, name, target_percent, current_value, sort_order)
@@ -49,6 +50,6 @@ export async function upsertRebalanceClass(item: RebalanceClassRecord) {
 }
 
 export async function deleteRebalanceClass(id: string) {
-  const userId = await requireUserId();
+  const userId = await requirePro();
   await getDb()(`DELETE FROM public.rebalance_classes WHERE id = $1 AND user_id = $2`, [vId(id), userId]);
 }

@@ -2,7 +2,8 @@
 
 import { getDb } from "@/lib/db/client";
 import { newId } from "@/lib/finance/id";
-import { requireUserId, vBool, vId, vInt, vMoney, vNumber, vObject, vText, vYm } from "@/lib/server/guard";
+import { vBool, vId, vInt, vMoney, vNumber, vObject, vText, vYm } from "@/lib/server/guard";
+import { requirePro } from "@/lib/server/plan";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ export type DistributionMonth = {
   simplesAuto: boolean;
 };
 
-const getUserId = requireUserId;
+const getUserId = requirePro;
 
 // ─── Fetch ───────────────────────────────────────────────────────────────────
 

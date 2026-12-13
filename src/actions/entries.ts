@@ -4,9 +4,8 @@ import { getDb } from "@/lib/db/client";
 import { mapEntryRows, mapFixedEntryRows } from "@/lib/db/mappers";
 import { calculateOpeningBalance, nextMonthStart } from "@/lib/finance";
 import type { FinanceEntry, FixedEntry } from "@/lib/finance";
-import {
-  ENTRY_KINDS, SCOPES, requireUserId, vDate, vEnum, vId, vInt, vMoney, vObject, vOptionalId, vText, vYear, vYm,
-} from "@/lib/server/guard";
+import { ENTRY_KINDS, SCOPES, vDate, vEnum, vId, vInt, vMoney, vObject, vOptionalId, vText, vYear, vYm } from "@/lib/server/guard";
+import { requireScopeAccess } from "@/lib/server/plan";
 
 export type MonthlyEntriesScope = "personal" | "business";
 
@@ -35,7 +34,7 @@ function parseEntry(raw: unknown) {
 }
 
 export async function fetchMonthlyEntries(ym: string, scope: MonthlyEntriesScope = "personal"): Promise<FinanceEntry[]> {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = entryTable(scope);
   const start = `${vYm(ym)}-01`;
   const rows = await getDb()(
@@ -48,7 +47,7 @@ export async function fetchMonthlyEntries(ym: string, scope: MonthlyEntriesScope
 }
 
 export async function fetchYearlyEntries(year: string, scope: MonthlyEntriesScope = "personal"): Promise<FinanceEntry[]> {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = entryTable(scope);
   const y = Number(vYear(year));
   const rows = await getDb()(
@@ -61,7 +60,7 @@ export async function fetchYearlyEntries(year: string, scope: MonthlyEntriesScop
 }
 
 export async function fetchEntriesBeforeMonth(ym: string, scope: MonthlyEntriesScope = "personal"): Promise<FinanceEntry[]> {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = entryTable(scope);
   const rows = await getDb()(
     `SELECT ${ENTRY_COLUMNS}
@@ -73,7 +72,7 @@ export async function fetchEntriesBeforeMonth(ym: string, scope: MonthlyEntriesS
 }
 
 export async function fetchOpeningBalance(ym: string, scope: MonthlyEntriesScope = "personal"): Promise<number> {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const fn = vEnum(scope, SCOPES, "escopo") === "business" ? "get_pj_opening_balance" : "get_opening_balance";
   const start = `${vYm(ym)}-01`;
   try {
@@ -106,7 +105,7 @@ export async function fetchMonthData(ym: string, scope: MonthlyEntriesScope = "p
 }
 
 export async function fetchFixedEntries(scope: MonthlyEntriesScope = "personal"): Promise<FixedEntry[]> {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = fixedEntryTable(scope);
   const rows = await getDb()(
     `SELECT id, kind, category, description, day_of_month, reminder_days, created_at
@@ -117,7 +116,7 @@ export async function fetchFixedEntries(scope: MonthlyEntriesScope = "personal")
 }
 
 export async function createFixedEntryTemplate(entry: FinanceEntry, scope: MonthlyEntriesScope = "personal") {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = fixedEntryTable(scope);
   const e = parseEntry(entry);
   const day = Number(e.date.slice(8, 10)) || 1;
@@ -134,7 +133,7 @@ export async function updateFixedEntryReminder(
   reminderDays: number | null,
   scope: MonthlyEntriesScope = "personal",
 ) {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = fixedEntryTable(scope);
   await getDb()(
     `UPDATE public.${table} SET reminder_days = $1 WHERE id = $2 AND user_id = $3`,
@@ -143,7 +142,7 @@ export async function updateFixedEntryReminder(
 }
 
 export async function upsertMonthlyEntry(entry: FinanceEntry, scope: MonthlyEntriesScope = "personal") {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = entryTable(scope);
   const e = parseEntry(entry);
   // O WHERE no DO UPDATE impede sobrescrever um registro de outro usuário
@@ -160,13 +159,13 @@ export async function upsertMonthlyEntry(entry: FinanceEntry, scope: MonthlyEntr
 }
 
 export async function deleteMonthlyEntry(id: string, scope: MonthlyEntriesScope = "personal") {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = entryTable(scope);
   await getDb()(`DELETE FROM public.${table} WHERE id = $1 AND user_id = $2`, [vId(id), userId]);
 }
 
 export async function deleteFixedEntry(id: string, scope: MonthlyEntriesScope = "personal") {
-  const userId = await requireUserId();
+  const userId = await requireScopeAccess(scope);
   const table = fixedEntryTable(scope);
   await getDb()(`DELETE FROM public.${table} WHERE id = $1 AND user_id = $2`, [vId(id), userId]);
 }
