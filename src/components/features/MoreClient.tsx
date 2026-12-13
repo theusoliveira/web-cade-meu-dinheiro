@@ -1,17 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { signOut, useSession } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { ChevronRight, LogOut, Moon, Bell } from "lucide-react";
 import { NAV_ITEMS, type NavKey } from "@/components/layout/AppSidebar";
 import { useBusy } from "@/components/features/BusyProvider";
 import { fetchReminders } from "@/actions/reminders";
 import { todayAsDateInputValue } from "@/lib/finance";
+import { profileLabel, type UserProfile } from "@/lib/settings";
 
 const THEME_KEY = "cmd_theme";
 
 type Props = {
-  displayName: string;
+  profile: UserProfile;
   active: NavKey;
   onNavigate: (key: NavKey) => void;
 };
@@ -21,9 +22,8 @@ const rowClass =
 const iconWrap =
   "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--foreground)]";
 
-export function MoreClient({ displayName, active, onNavigate }: Props) {
+export function MoreClient({ profile, active, onNavigate }: Props) {
   const busy = useBusy();
-  const { data: session } = useSession();
   const [isDark, setIsDark] = React.useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   const [alertCount, setAlertCount] = React.useState(0);
 
@@ -42,8 +42,9 @@ export function MoreClient({ displayName, active, onNavigate }: Props) {
     setIsDark(next);
   }
 
-  const label = (displayName || session?.user?.name || "").trim();
-  const email = session?.user?.email ?? "";
+  const label = profileLabel(profile);
+  const email = profile.email;
+  const hidden = profile.settings.hiddenNav as readonly NavKey[];
   const initials = label.split(" ").slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
   async function logout() {
@@ -56,22 +57,24 @@ export function MoreClient({ displayName, active, onNavigate }: Props) {
     <div className="grid gap-6">
       {/* Conta */}
       <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-        <div className="flex items-center gap-3.5 px-4 py-4">
+        <button type="button" onClick={() => onNavigate("perfil")} className={`${rowClass} !py-4`} aria-label="Meu perfil">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent-light)] text-base font-bold text-[var(--accent)]">
             {initials || "?"}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold text-[var(--foreground)]">{label || "Usuário"}</p>
             {email && <p className="truncate text-sm text-[var(--muted)]">{email}</p>}
+            <p className="text-xs font-medium text-[var(--accent)]">Ver meu perfil</p>
           </div>
-        </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted-light)]" aria-hidden />
+        </button>
       </section>
 
       {/* Páginas */}
       <section>
         <p className="eyebrow mb-2 px-1">Páginas</p>
         <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !hidden.includes(item.key)).map((item) => (
             <li key={item.key}>
               <button type="button" onClick={() => onNavigate(item.key)} className={rowClass} aria-current={item.key === active ? "page" : undefined}>
                 <span className={`${iconWrap} ${item.key === active ? "!border-transparent bg-[var(--accent-light)] !text-[var(--accent)]" : ""}`}>

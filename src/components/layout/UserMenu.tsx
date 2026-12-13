@@ -1,20 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { signOut, useSession } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { User, LogOut } from "lucide-react";
 import { useBusy } from "@/components/features/BusyProvider";
 
-type Props = { displayName?: string };
+type Props = { displayName?: string; email?: string; onOpenProfile?: () => void };
 
-export function UserMenu({ displayName }: Props) {
+export function UserMenu({ displayName, email = "", onOpenProfile }: Props) {
   const busy = useBusy();
-  const { data: session } = useSession();
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
-  const email = session?.user?.email ?? "";
-  const label = (displayName ?? session?.user?.name ?? "").trim();
+  const label = (displayName ?? "").trim();
   const initials = label
     .split(" ")
     .slice(0, 2)
@@ -64,7 +62,12 @@ export function UserMenu({ displayName }: Props) {
           role="menu"
           className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-lg shadow-black/10 animate-scale-in"
         >
-          <div className="flex items-center gap-3 px-4 py-4 border-b border-[var(--border)]">
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => { setOpen(false); onOpenProfile?.(); }}
+            className="flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border)] px-4 py-4 text-left transition-colors hover:bg-[var(--surface-raised)]"
+          >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)]/10 font-bold text-[var(--accent)] text-sm">
               {initials || "?"}
             </div>
@@ -75,8 +78,9 @@ export function UserMenu({ displayName }: Props) {
               {email && (
                 <p className="truncate text-xs text-[var(--muted)]">{email}</p>
               )}
+              <p className="text-xs font-medium text-[var(--accent)]">Ver meu perfil</p>
             </div>
-          </div>
+          </button>
 
           <div className="p-1">
             <button

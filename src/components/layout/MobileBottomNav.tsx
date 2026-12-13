@@ -19,9 +19,11 @@ type Props = {
   /** Item destacado; páginas fora da barra destacam "mais" */
   active: MobileNavValue;
   onSelect: (key: MobileNavValue) => void;
+  /** Páginas escondidas pelo usuário nas Configurações */
+  hiddenKeys?: readonly NavKey[];
 };
 
-export function MobileBottomNav({ active, onSelect }: Props) {
+export function MobileBottomNav({ active, onSelect, hiddenKeys = [] }: Props) {
   return (
     <nav
       aria-label="Navegação principal"
@@ -29,7 +31,7 @@ export function MobileBottomNav({ active, onSelect }: Props) {
       style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
     >
       <div className="flex w-full max-w-md items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.35)]">
-        {ITEMS.map((item) => {
+        {ITEMS.filter((item) => item.key === "mais" || !hiddenKeys.includes(item.key as NavKey)).map((item) => {
           const isActive = item.key === active;
           return (
             <button

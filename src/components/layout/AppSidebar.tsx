@@ -11,19 +11,14 @@ import {
   TrendingUp,
   Shuffle,
   CreditCard,
+  Settings,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
 
-export type NavKey =
-  | "dashboard"
-  | "lancamentos"
-  | "lancamentos_pj"
-  | "objetivos"
-  | "controle"
-  | "distribuicao_pj"
-  | "distribuicao_clt"
-  | "rebalanceador";
+import type { NavKey } from "@/lib/settings";
+
+export type { NavKey };
 
 export type NavItem = {
   key: NavKey;
@@ -41,6 +36,8 @@ type Props = {
   onMobileClose?: () => void;
   /** Quando true, renderiza sem as classes "hidden md:flex" — para o slide-over mobile */
   forMobile?: boolean;
+  /** Páginas escondidas pelo usuário nas Configurações */
+  hiddenKeys?: readonly NavKey[];
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -92,6 +89,12 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Gastos",
     icon: <CreditCard className="h-[18px] w-[18px]" aria-hidden />,
   },
+  {
+    key: "configuracoes",
+    label: "Configurações",
+    shortLabel: "Config.",
+    icon: <Settings className="h-[18px] w-[18px]" aria-hidden />,
+  },
 ];
 
 function LogoMark({ collapsed }: { collapsed: boolean }) {
@@ -115,6 +118,7 @@ export function AppSidebar({
   collapsed,
   onToggleCollapse,
   forMobile = false,
+  hiddenKeys = [],
 }: Props) {
   const width = collapsed ? "md:w-[72px]" : "md:w-65";
 
@@ -194,7 +198,7 @@ export function AppSidebar({
         <nav className={`flex-1 overflow-y-auto py-1 ${collapsed ? "px-2" : "px-3"}`}>
 
           <ul className="grid gap-0.5">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => !hiddenKeys.includes(item.key)).map((item) => {
               const isActive = active === item.key;
               return (
                 <li key={item.key}>

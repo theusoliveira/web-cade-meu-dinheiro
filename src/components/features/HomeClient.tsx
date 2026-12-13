@@ -11,6 +11,7 @@ import { NotificationBell } from "@/components/features/NotificationBell";
 import { todayAsDateInputValue, type EntryKind, type FinanceEntry } from "@/lib/finance";
 import { useCardEntries } from "@/hooks/useCardEntries";
 import { useMonthlyEntries } from "@/hooks/useMonthlyEntries";
+import { profileLabel, type UserProfile } from "@/lib/settings";
 
 const EntriesClient = dynamic(
   () => import("@/components/features/EntriesClient").then((m) => m.EntriesClient),
@@ -47,6 +48,14 @@ const MoreClient = dynamic(
   () => import("@/components/features/MoreClient").then((m) => m.MoreClient),
   { loading: () => <SectionFallback /> },
 );
+const SettingsClient = dynamic(
+  () => import("@/components/features/SettingsClient").then((m) => m.SettingsClient),
+  { loading: () => <SectionFallback /> },
+);
+const ProfileClient = dynamic(
+  () => import("@/components/features/ProfileClient").then((m) => m.ProfileClient),
+  { loading: () => <SectionFallback /> },
+);
 const MobileActionSheet = dynamic(
   () => import("@/components/features/MobileActionSheet").then((m) => m.MobileActionSheet),
 );
@@ -60,6 +69,8 @@ const TAB_TITLES: Record<NavKey, string> = {
   controle: "Controle de Gastos",
   objetivos: "Objetivos",
   rebalanceador: "Rebalanceador de Carteira",
+  perfil: "Meu perfil",
+  configuracoes: "Configurações",
 };
 
 const TAB_DESCRIPTIONS: Record<NavKey, string> = {
@@ -71,6 +82,8 @@ const TAB_DESCRIPTIONS: Record<NavKey, string> = {
   controle: "Controle os gastos do cartão de crédito",
   objetivos: "Veja quando cada objetivo será concluído com base em aporte e taxa",
   rebalanceador: "Defina o percentual ideal por classe e veja onde comprar",
+  perfil: "Seus dados de acesso",
+  configuracoes: "Personalize o que aparece no sistema",
 };
 
 function SectionFallback() {
@@ -82,9 +95,14 @@ function SectionFallback() {
   );
 }
 
-export function HomeClient({ displayName }: { displayName: string }) {
+export function HomeClient({ initialProfile }: { initialProfile: UserProfile }) {
+  const [profile, setProfile] = React.useState(initialProfile);
+  const displayName = profileLabel(profile);
+  const hiddenKeys = profile.settings.hiddenNav as readonly NavKey[];
   const [month, setMonth] = React.useState(() => todayAsDateInputValue().slice(0, 7));
-  const [activeTab, setActiveTab] = React.useState<NavKey>("dashboard");
+  const [requestedTab, setActiveTab] = React.useState<NavKey>("dashboard");
+  // Se a página atual foi escondida nas Configurações, volta para o Início.
+  const activeTab: NavKey = hiddenKeys.includes(requestedTab) ? "dashboard" : requestedTab;
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -166,6 +184,7 @@ export function HomeClient({ displayName }: { displayName: string }) {
           onToggleCollapse={toggleSidebarCollapsed}
           mobileOpen={false}
           onMobileClose={() => { }}
+          hiddenKeys={hiddenKeys}
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -187,9 +206,9 @@ export function HomeClient({ displayName }: { displayName: string }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <NotificationBell onNavigateReminder={goToReminder} />
+                <NotificationBell key={hiddenKeys.join(",")} onNavigateReminder={goToReminder} />
                 <ThemeToggle />
-                <UserMenu displayName={displayName} />
+                <UserMenu displayName={displayName} email={profile.email} onOpenProfile={() => handleTabChange("perfil")} />
               </div>
             </div>
           </header>
@@ -201,7 +220,7 @@ export function HomeClient({ displayName }: { displayName: string }) {
             <div className="mx-auto w-full max-w-7xl">
               {moreOpen && (
                 <div className="md:hidden">
-                  <MoreClient displayName={displayName} active={activeTab} onNavigate={handleTabChange} />
+                  <MoreClient profile={profile} active={activeTab} onNavigate={handleTabChange} />
                 </div>
               )}
 
@@ -260,6 +279,8 @@ export function HomeClient({ displayName }: { displayName: string }) {
               {activeTab === "distribuicao_clt" && <CltDistributionClient />}
               {activeTab === "objetivos" && <ObjectivesClient />}
               {activeTab === "rebalanceador" && <RebalanceClient />}
+              {activeTab === "configuracoes" && <SettingsClient profile={profile} onProfileChange={setProfile} />}
+              {activeTab === "perfil" && <ProfileClient profile={profile} onProfileChange={setProfile} />}
 
               </div>
 
@@ -284,6 +305,7 @@ export function HomeClient({ displayName }: { displayName: string }) {
       <MobileBottomNav
         active={moreOpen || !MOBILE_NAV_KEYS.includes(activeTab) ? "mais" : activeTab}
         onSelect={handleMobileSelect}
+        hiddenKeys={hiddenKeys}
       />
 
       {/* FAB */}

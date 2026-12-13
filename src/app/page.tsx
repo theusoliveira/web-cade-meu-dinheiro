@@ -1,6 +1,6 @@
 import { SessionProvider } from "next-auth/react";
 import { auth } from "@/lib/auth";
-import { fetchCurrentProfileDisplayName } from "@/actions/profile";
+import { fetchCurrentProfile } from "@/actions/profile";
 import { HomeClient } from "@/components/features/HomeClient";
 import { LoginScreen } from "@/components/features/LoginScreen";
 
@@ -10,10 +10,11 @@ export default async function Home() {
   const session = await auth();
   if (!session?.user?.id) return <LoginScreen />;
 
-  const displayName = await fetchCurrentProfileDisplayName();
+  const profile = await fetchCurrentProfile();
+  if (!profile) return <LoginScreen />;
   return (
     <SessionProvider session={session}>
-      <HomeClient displayName={displayName} />
+      <HomeClient initialProfile={profile} />
     </SessionProvider>
   );
 }
