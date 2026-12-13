@@ -3,6 +3,7 @@
 import { getDb } from "@/lib/db/client";
 import type { EntryKind } from "@/lib/finance";
 import { requireUserId, vDate } from "@/lib/server/guard";
+import { sanitizeSettings } from "@/lib/settings";
 
 /**
  * Lembretes existem só para lançamentos fixos (recorrentes) marcados com "Lembrar".
@@ -64,8 +65,13 @@ export async function fetchReminders(today: string): Promise<ReminderRecord[]> {
   const todayYmd = vDate(today, "hoje");
   const db = getDb();
 
+  // Páginas escondidas pelo usuário (Configurações) não geram lembretes.
+  const settingsRows = await db(`SELECT settings FROM public.users WHERE id = $1 LIMIT 1`, [userId]);
+  const hidden = new Set<string>(sanitizeSettings(settingsRows[0]?.settings).hiddenNav);
+  const pageOf = { personal: "lancamentos", business: "lancamentos_pj" } as const;
+
   const perScope = await Promise.all(
-    SCOPES.map(async ({ scope, entries, fixed }) => {
+    SCOPES.filter(({ scope }) => !hidden.has(pageOf[scope])).map(async ({ scope, entries, fixed }) => {
       const templates = await db(
         `SELECT id, kind, description, day_of_month, reminder_days,
                 to_char(created_at, 'YYYY-MM') AS created_ym

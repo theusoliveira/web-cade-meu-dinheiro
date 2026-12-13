@@ -7,35 +7,6 @@ import { useCltDistribution } from "@/hooks/useCltDistribution";
 import { formatCurrencyBRL, formatBRLFromCents } from "@/lib/finance/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 
-// ─── Currency input helpers ───────────────────────────────────────────────────
-
-function toCentsDisplay(value: number): string {
-  return formatBRLFromCents(Math.round(value * 100));
-}
-
-function useCurrencyInput(initial: number, onCommit: (v: number) => void) {
-  const [raw, setRaw] = React.useState(() => toCentsDisplay(initial));
-  const [cents, setCents] = React.useState(() => Math.round(initial * 100));
-
-  React.useEffect(() => {
-    setRaw(toCentsDisplay(initial));
-    setCents(Math.round(initial * 100));
-  }, [initial]);
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const digits = e.target.value.replace(/\D/g, "");
-    const c = digits ? parseInt(digits, 10) : 0;
-    setCents(c);
-    setRaw(formatBRLFromCents(c));
-  }
-
-  function handleBlur() {
-    onCommit(cents / 100);
-  }
-
-  return { value: raw, onChange: handleChange, onBlur: handleBlur };
-}
-
 // ─── Inline editable money cell ───────────────────────────────────────────────
 
 function EditableMoneyCell({
@@ -345,9 +316,13 @@ export function CltDistributionClient() {
 
   const {
     salary,
+    receipts,
     categories,
     loading,
-    saveSalary,
+    addReceipt,
+    saveReceipt,
+    removeReceipt,
+    setItemReceipt,
     saveItemValue,
     saveItemDescription,
     addCategory,
@@ -355,10 +330,6 @@ export function CltDistributionClient() {
     removeItem,
     removeCategory,
   } = useCltDistribution();
-
-  // ── Salary input ───────────────────────────────────────────────────────────
-
-  const salaryInput = useCurrencyInput(salary, saveSalary);
 
   // ── Totals ─────────────────────────────────────────────────────────────────
 
@@ -368,6 +339,22 @@ export function CltDistributionClient() {
   );
 
   const gastoLivre = salary - totalAllocated;
+
+  // Alocado por recebimento; itens sem recebimento (ou com recebimento apagado) ficam em "sem definir".
+  const { byReceipt, unassigned } = React.useMemo(() => {
+    const ids = new Set(receipts.map((r) => r.id));
+    const map = new Map<string, number>();
+    let none = 0;
+    for (const cat of categories) {
+      for (const it of cat.items) {
+        if (it.receiptId && ids.has(it.receiptId)) map.set(it.receiptId, (map.get(it.receiptId) ?? 0) + it.value);
+        else none += it.value;
+      }
+    }
+    return { byReceipt: map, unassigned: none };
+  }, [categories, receipts]);
+
+  const multiReceipts = receipts.length > 1;
 
   function pct(value: number) {
     if (salary <= 0) return "—";
@@ -394,15 +381,21 @@ export function CltDistributionClient() {
     await removeCategory(id);
   }
 
+  async function handleAddReceipt() {
+    await addReceipt(receipts.length === 0 ? "Salário" : `Recebimento ${receipts.length + 1}`, 0);
+  }
+
+  async function handleDeleteReceipt(id: string, name: string) {
+    if (!window.confirm(`Excluir o recebimento "${name}"? Os itens ligados a ele ficam sem definir.`)) return;
+    await removeReceipt(id);
+  }
+
   async function handleDeleteItem(itemId: string, catId: string, desc: string) {
     if (!window.confirm(`Excluir o item "${desc}"?`)) return;
     await removeItem(itemId, catId);
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
-
-  const inputBase =
-    "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:focus:border-slate-500";
 
   return (
     <div className="space-y-6">
@@ -413,31 +406,87 @@ export function CltDistributionClient() {
         <p className="text-xs text-slate-400 dark:text-slate-500">Carregando…</p>
       )}
 
-      {/* Salary input */}
+      {/* Recebimentos */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950">
-        <h2 className="mb-4 text-sm font-semibold">Salário</h2>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-            Salário líquido mensal
-          </label>
-          <input
-            className={inputBase + " text-right"}
-            value={salaryInput.value}
-            onChange={salaryInput.onChange}
-            onBlur={salaryInput.onBlur}
-            inputMode="numeric"
-          />
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Recebimentos</h2>
+          <Button variant="ghost" size="sm" onClick={handleAddReceipt} className="h-8 gap-1.5 px-2 text-xs">
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Adicionar recebimento
+          </Button>
         </div>
+
+        {receipts.length === 0 ? (
+          <p className="py-2 text-xs text-slate-400 dark:text-slate-600">
+            Nenhum recebimento ainda. Adicione o seu salário (ou salário e adiantamento).
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
+            {receipts.map((r) => (
+              <div key={r.id} className="flex items-center gap-2 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <EditableTextCell value={r.name} onChange={(v) => saveReceipt(r.id, { name: v })} />
+                </div>
+                <div className="w-36 shrink-0">
+                  <EditableMoneyCell value={r.value} onChange={(v) => saveReceipt(r.id, { value: v })} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteReceipt(r.id, r.name)}
+                  className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                  title="Excluir recebimento"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-900">
           <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-            Total do salário
+            Total recebido
           </span>
           <span className="text-base font-bold text-slate-900 dark:text-slate-50">
             {formatCurrencyBRL(salary)}
           </span>
         </div>
+
+        {/* Resumo por recebimento */}
+        {multiReceipts && (
+          <div className="mt-4 grid gap-2">
+            {receipts.map((r) => {
+              const allocated = byReceipt.get(r.id) ?? 0;
+              const left = r.value - allocated;
+              const short = left < -0.005;
+              return (
+                <div
+                  key={r.id}
+                  className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border px-4 py-2.5 text-sm ${
+                    short
+                      ? "border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/30"
+                      : "border-slate-100 dark:border-slate-800"
+                  }`}
+                >
+                  <span className="font-medium text-slate-700 dark:text-slate-200">{r.name}</span>
+                  <span className="text-xs text-slate-500">
+                    Alocado {formatCurrencyBRL(allocated)} de {formatCurrencyBRL(r.value)}
+                  </span>
+                  <span className={`font-semibold ${short ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"}`}>
+                    {short ? `Faltam ${formatCurrencyBRL(-left)}` : `Sobra ${formatCurrencyBRL(left)}`}
+                  </span>
+                </div>
+              );
+            })}
+            {unassigned > 0.005 && (
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-dashed border-slate-200 px-4 py-2.5 text-sm dark:border-slate-700">
+                <span className="font-medium text-slate-500">Sem definir</span>
+                <span className="text-xs text-slate-500">Itens sem recebimento escolhido</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">{formatCurrencyBRL(unassigned)}</span>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Categories */}
@@ -483,7 +532,8 @@ export function CltDistributionClient() {
                 </p>
               ) : (
                 cat.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 px-5 py-2">
+                  <div key={item.id} className="px-5 py-2">
+                  <div className="flex items-center gap-2">
                     {/* Description */}
                     <div className="min-w-0 flex-1">
                       <EditableTextCell
@@ -509,6 +559,24 @@ export function CltDistributionClient() {
                     >
                       <X className="h-3.5 w-3.5" aria-hidden />
                     </button>
+                  </div>
+
+                  {/* Pago com (só quando há mais de um recebimento) */}
+                  {multiReceipts && (
+                    <div className="px-2 pt-1">
+                      <select
+                        value={receipts.some((r) => r.id === item.receiptId) ? (item.receiptId ?? "") : ""}
+                        onChange={(e) => setItemReceipt(item.id, cat.id, e.target.value || null)}
+                        aria-label="Pago com"
+                        className="h-8 w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs text-slate-600 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        <option value="">Sem definir</option>
+                        {receipts.map((r) => (
+                          <option key={r.id} value={r.id}>Pago com {r.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   </div>
                 ))
               )}
@@ -545,7 +613,7 @@ export function CltDistributionClient() {
           <div>
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Gasto livre</p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-500">
-              Salário após todas as alocações
+              Total recebido após todas as alocações
             </p>
           </div>
           <div className="text-right">
@@ -560,7 +628,7 @@ export function CltDistributionClient() {
           <div className="mt-4 space-y-1">
             <div className="flex justify-between text-[11px] text-slate-500">
               <span>Alocado: {formatCurrencyBRL(totalAllocated)}</span>
-              <span>{pct(totalAllocated)} do salário</span>
+              <span>{pct(totalAllocated)} do total</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <div
