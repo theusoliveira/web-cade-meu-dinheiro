@@ -208,7 +208,7 @@ function PlansSection({ profile, onProfileChange, checkoutReturn }: Props & { ch
             Todos os recursos liberados. Pague com cartão de crédito ou Pix. A renovação é automática e você cancela quando quiser.
           </p>
           <p className="mb-4 rounded-xl bg-[var(--surface-raised)] px-4 py-3 text-xs text-[var(--muted)]">
-            No pagamento, use o mesmo e-mail da sua conta{profile.email ? <> (<strong className="text-[var(--foreground)]">{profile.email}</strong>)</> : null}. É por ele que liberamos o seu acesso.
+            No pagamento, use o mesmo e-mail da sua conta{profile.email ? <> (<strong className="text-[var(--foreground)]">{profile.email}</strong>)</> : null}. É por ele que liberamos o seu acesso. Depois de pagar, volte para cá: o plano é liberado em instantes.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             {PLAN_OPTIONS.map((o) => (
