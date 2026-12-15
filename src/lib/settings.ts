@@ -49,6 +49,10 @@ export type UserProfile = {
   email: string;
   /** CPF já mascarado pelo servidor (***.***.***-12) */
   cpfMasked: string;
+  /** A conta tem senha (contas que entram só pelo Google podem não ter) */
+  hasPassword: boolean;
+  /** A conta está ligada ao Google: o e-mail vem de lá e não pode ser trocado */
+  googleLinked: boolean;
   settings: UserSettings;
 };
 
