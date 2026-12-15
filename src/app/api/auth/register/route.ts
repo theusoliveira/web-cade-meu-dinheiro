@@ -47,20 +47,20 @@ export async function POST(req: NextRequest) {
     const displayName = str(body.displayName, 60);
     const cpf = str(body.cpf, 14).replace(/\D/g, "");
 
-    if (!email || !password || !fullName || !cpf) return error("Campos obrigatórios faltando.", 400);
+    if (!email || !password || !fullName) return error("Campos obrigatórios faltando.", 400);
     if (fullName.length > 120 || displayName.length > 60) return error("Nome muito longo.", 400);
     if (!isValidEmail(email)) return error("E-mail inválido.", 400);
     if (password.length < 8 || password.length > 72) {
       return error("A senha precisa ter entre 8 e 72 caracteres.", 400);
     }
-    if (!isValidCPF(cpf)) return error("CPF inválido.", 400);
+    if (cpf && !isValidCPF(cpf)) return error("CPF inválido.", 400);
 
     const sql = getDb();
     const [{ cpf_taken, email_taken }] = (await sql(
       `SELECT
-         (EXISTS (SELECT 1 FROM public.users WHERE cpf = $1)) AS cpf_taken,
+         ($1::text IS NOT NULL AND EXISTS (SELECT 1 FROM public.users WHERE cpf = $1)) AS cpf_taken,
          (EXISTS (SELECT 1 FROM public.users WHERE email = $2)) AS email_taken`,
-      [cpf, email],
+      [cpf || null, email],
     )) as { cpf_taken: boolean; email_taken: boolean }[];
 
     if (cpf_taken || email_taken) {
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     await sql(
       `INSERT INTO public.users (id, email, password, full_name, display_name, cpf)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [newId(), email, hash, fullName, displayName || null, cpf],
+      [newId(), email, hash, fullName, displayName || null, cpf || null],
     );
 
     return NextResponse.json({ ok: true }, { status: 201 });

@@ -10,6 +10,7 @@ import { useBusy } from "@/components/features/BusyProvider";
 import {
   changeEmail,
   changePassword,
+  createPassword,
   updateProfileNames,
 } from "@/actions/profile";
 import type { UserProfile } from "@/lib/settings";
@@ -69,7 +70,7 @@ function NamesSection({ profile, onProfileChange }: Props) {
           maxLength={60}
           onChange={(e) => setDisplayName(e.target.value)}
         />
-        <Input label="CPF" value={profile.cpfMasked || "—"} readOnly disabled hint="O CPF não pode ser alterado." />
+        <Input label="CPF" value={profile.cpfMasked || "Não informado"} readOnly disabled hint={profile.cpfMasked ? "O CPF não pode ser alterado." : undefined} />
       </div>
       <div className="mt-4 flex items-center gap-3">
         <Button onClick={save} disabled={saving || !dirty}>
@@ -118,7 +119,7 @@ function EmailSection({ profile, onProfileChange }: Props) {
     <section className={cardClass}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">E-mail de acesso</h2>
-        {!editing && (
+        {!editing && !profile.googleLinked && (
           <Button variant="secondary" size="sm" onClick={() => { setMsg(null); setEditing(true); }}>
             Alterar e-mail
           </Button>
@@ -128,6 +129,9 @@ function EmailSection({ profile, onProfileChange }: Props) {
       {!editing ? (
         <div className="grid gap-2">
           <p className="break-all text-sm text-[var(--foreground)]">{profile.email}</p>
+          {profile.googleLinked && (
+            <p className="text-xs text-[var(--muted)]">Conta ligada ao Google. O e-mail vem de lá e não pode ser alterado aqui.</p>
+          )}
           {msg && <Feedback ok={msg.ok}>{msg.text}</Feedback>}
         </div>
       ) : (
@@ -154,7 +158,7 @@ function EmailSection({ profile, onProfileChange }: Props) {
   );
 }
 
-function PasswordSection() {
+function PasswordSection({ profile, onProfileChange }: Props) {
   const [current, setCurrent] = React.useState("");
   const [next, setNext] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
@@ -167,12 +171,13 @@ function PasswordSection() {
     setSaving(true);
     setMsg(null);
     try {
-      const res = await changePassword(current, next);
+      const res = profile.hasPassword ? await changePassword(current, next) : await createPassword(next);
       if (!res.ok) return setMsg({ ok: false, text: res.error });
       setCurrent("");
       setNext("");
       setConfirm("");
-      setMsg({ ok: true, text: "Senha alterada." });
+      if (!profile.hasPassword) onProfileChange({ ...profile, hasPassword: true });
+      setMsg({ ok: true, text: profile.hasPassword ? "Senha alterada." : "Senha criada. Agora você também pode entrar com e-mail e senha." });
     } catch (err) {
       console.error(err);
       setMsg({ ok: false, text: "Não foi possível alterar. Tente novamente." });
@@ -183,15 +188,20 @@ function PasswordSection() {
 
   return (
     <section className={cardClass}>
-      <h2 className="mb-4 text-sm font-semibold">Alterar senha</h2>
-      <div className="grid items-start gap-4 md:grid-cols-3">
-        <Input label="Senha atual" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+      <h2 className="mb-1 text-sm font-semibold">{profile.hasPassword ? "Alterar senha" : "Criar senha"}</h2>
+      {!profile.hasPassword && (
+        <p className="mb-4 text-xs text-[var(--muted)]">Você entra pelo Google e não precisa de senha. Se quiser, crie uma para também entrar com e-mail e senha.</p>
+      )}
+      <div className={`grid items-start gap-4 ${profile.hasPassword ? "mt-3 md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {profile.hasPassword && (
+          <Input label="Senha atual" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        )}
         <Input label="Nova senha" type="password" autoComplete="new-password" hint="De 8 a 72 caracteres." value={next} onChange={(e) => setNext(e.target.value)} />
         <Input label="Confirmar nova senha" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <Button onClick={save} disabled={saving || !current || !next || !confirm}>
-          {saving ? "Salvando…" : "Alterar senha"}
+        <Button onClick={save} disabled={saving || (profile.hasPassword && !current) || !next || !confirm}>
+          {saving ? "Salvando…" : profile.hasPassword ? "Alterar senha" : "Criar senha"}
         </Button>
         {msg && <Feedback ok={msg.ok}>{msg.text}</Feedback>}
       </div>
@@ -215,7 +225,7 @@ export function ProfileClient({ profile, onProfileChange }: Props) {
       <PageHeader eyebrow="Conta" title="Meu perfil" description="Seus dados de acesso." />
       <NamesSection profile={profile} onProfileChange={onProfileChange} />
       <EmailSection profile={profile} onProfileChange={onProfileChange} />
-      <PasswordSection />
+      <PasswordSection profile={profile} onProfileChange={onProfileChange} />
       <button
         type="button"
         onClick={logout}
