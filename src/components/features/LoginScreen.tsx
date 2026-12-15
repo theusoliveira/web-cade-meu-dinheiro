@@ -89,7 +89,22 @@ function AlertBanner({ type, message }: { type: "error" | "success"; message: st
 
 // ─── LoginScreen ─────────────────────────────────────────────────────────────────
 
-export function LoginScreen() {
+function GoogleLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden>
+      <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.88-3a7.2 7.2 0 0 1-10.7-3.77H1.34v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.36 14.32a7.2 7.2 0 0 1 0-4.64v-3.1H1.34a12 12 0 0 0 0 10.84l4.02-3.1Z" />
+      <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.6 4.58 1.8l3.44-3.44A11.5 11.5 0 0 0 12 0 12 12 0 0 0 1.34 6.58l4.02 3.1A7.2 7.2 0 0 1 12 4.75Z" />
+    </svg>
+  );
+}
+
+const AUTH_ERRORS: Record<string, string> = {
+  AccessDenied: "Não foi possível entrar com o Google. Confirme que o e-mail da sua conta Google está verificado e tente de novo.",
+};
+
+export function LoginScreen({ googleEnabled = false, authError = null }: { googleEnabled?: boolean; authError?: string | null }) {
   const router = useRouter();
 
   const [mode, setMode] = React.useState<"login" | "signup">("login");
@@ -104,7 +119,9 @@ export function LoginScreen() {
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
 
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(
+    authError ? (AUTH_ERRORS[authError] ?? "Não foi possível entrar. Tente novamente.") : null,
+  );
   const [message, setMessage] = React.useState<string | null>(null);
 
   const { run, isBusy } = useBusy();
@@ -145,7 +162,7 @@ export function LoginScreen() {
     if (!fullName.trim()) return setError("Informe seu nome completo.");
     if (!displayName.trim()) return setError("Informe como quer ser chamado.");
     if (!email.trim()) return setError("Informe seu e-mail.");
-    if (cpfDigits.length !== 11) return setError("CPF inválido (precisa ter 11 dígitos).");
+    if (cpfDigits && cpfDigits.length !== 11) return setError("CPF inválido (precisa ter 11 dígitos).");
     if (!password || password.length < 8) return setError("A senha precisa ter pelo menos 8 caracteres.");
     if (password !== confirmPassword) return setError("As senhas não conferem.");
 
@@ -158,7 +175,7 @@ export function LoginScreen() {
           password,
           fullName: fullName.trim(),
           displayName: displayName.trim(),
-          cpf: cpfDigits,
+          cpf: cpfDigits || undefined,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -197,6 +214,25 @@ export function LoginScreen() {
           {/* Card */}
           <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
             <div className="p-6">
+              {googleEnabled && (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full gap-2.5"
+                    loading={isBusy}
+                    onClick={() => run(async () => { await signIn("google", { redirectTo: "/" }); })}
+                  >
+                    <GoogleLogo />
+                    {mode === "login" ? "Entrar com o Google" : "Continuar com o Google"}
+                  </Button>
+                  <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted-light)]">
+                    <span className="h-px flex-1 bg-[var(--border)]" />
+                    ou
+                    <span className="h-px flex-1 bg-[var(--border)]" />
+                  </div>
+                </>
+              )}
               {mode === "login" ? (
                 <form onSubmit={handleSignIn} className="grid gap-4">
                   <Input
@@ -243,7 +279,7 @@ export function LoginScreen() {
                   />
                   <Input
                     type="text"
-                    label="CPF"
+                    label="CPF (opcional)"
                     placeholder="000.000.000-00"
                     value={cpf}
                     onChange={(e) => setCpf(maskCPF(e.target.value))}
@@ -296,6 +332,11 @@ export function LoginScreen() {
 
           <p className="mt-4 text-center text-xs text-[var(--muted-light)]">
             Seus dados são armazenados com segurança e nunca compartilhados.
+          </p>
+          <p className="mt-2 text-center text-xs text-[var(--muted-light)]">
+            Ao continuar, você concorda com os{" "}
+            <a href="/termos" className="underline hover:text-[var(--foreground)]">Termos de uso</a> e a{" "}
+            <a href="/privacidade" className="underline hover:text-[var(--foreground)]">Política de privacidade</a>.
           </p>
         </div>
       </div>

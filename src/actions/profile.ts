@@ -28,7 +28,8 @@ export async function fetchCurrentProfile(): Promise<UserProfile | null> {
   const userId = session?.user?.id;
   if (!userId) return null;
   const rows = await getDb()(
-    `SELECT full_name, display_name, email, cpf, settings FROM public.users WHERE id = $1 LIMIT 1`,
+    `SELECT full_name, display_name, email, cpf, settings, (password IS NOT NULL) AS has_password, (google_id IS NOT NULL) AS google_linked
+     FROM public.users WHERE id = $1 LIMIT 1`,
     [userId],
   );
   const row = rows[0];
@@ -39,6 +40,8 @@ export async function fetchCurrentProfile(): Promise<UserProfile | null> {
     displayName: ((row.display_name as string | null) ?? "").toString(),
     email: row.email as string,
     cpfMasked: maskCpf(row.cpf as string | null),
+    hasPassword: row.has_password === true,
+    googleLinked: row.google_linked === true,
     settings: sanitizeSettings(row.settings),
   };
 }
@@ -81,7 +84,8 @@ async function checkCurrentPassword(userId: string, password: unknown): Promise<
   }
   const rows = await getDb()(`SELECT password FROM public.users WHERE id = $1 LIMIT 1`, [userId]);
   const hash = rows[0]?.password as string | undefined;
-  const ok = hash ? await bcrypt.compare(password, hash) : false;
+  if (!hash) throw new ValidationError("Esta conta não tem senha. Crie uma em Alterar senha.");
+  const ok = await bcrypt.compare(password, hash);
   if (!ok) throw new ValidationError("Senha atual incorreta.");
   resetRateLimit(key);
 }
@@ -102,9 +106,28 @@ export async function changePassword(currentPassword: string, newPassword: strin
   });
 }
 
+/** Cria a primeira senha de uma conta que entra pelo Google. Só vale enquanto a conta não tem senha. */
+export async function createPassword(newPassword: string): Promise<ActionResult> {
+  const userId = await requireUserId();
+  return guarded(async () => {
+    if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 72) {
+      throw new ValidationError("A senha precisa ter entre 8 e 72 caracteres.");
+    }
+    const hash = await bcrypt.hash(newPassword, 12);
+    const rows = await getDb()(
+      `UPDATE public.users SET password = $1 WHERE id = $2 AND password IS NULL RETURNING id`,
+      [hash, userId],
+    );
+    if (rows.length === 0) throw new ValidationError("Esta conta já tem senha. Use Alterar senha.");
+    return undefined;
+  });
+}
+
 export async function changeEmail(newEmail: string, currentPassword: string): Promise<ActionResult<{ email: string }>> {
   const userId = await requireUserId();
   return guarded(async () => {
+    const linked = await getDb()(`SELECT google_id FROM public.users WHERE id = $1 LIMIT 1`, [userId]);
+    if (linked[0]?.google_id) throw new ValidationError("O e-mail desta conta vem do Google e não pode ser alterado.");
     const email = vText(newEmail, "e-mail", { max: 254, required: true }).toLowerCase();
     if (!isValidEmail(email)) throw new ValidationError("E-mail inválido.");
     await checkCurrentPassword(userId, currentPassword);
@@ -113,7 +136,7 @@ export async function changeEmail(newEmail: string, currentPassword: string): Pr
     try {
       const rows = await getDb()(
         `UPDATE public.users SET email = $1
-         WHERE id = $2 AND NOT EXISTS (SELECT 1 FROM public.users WHERE email = $1 AND id <> $2)
+         WHERE id = $2 AND google_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users WHERE email = $1 AND id <> $2)
          RETURNING email`,
         [email, userId],
       );
